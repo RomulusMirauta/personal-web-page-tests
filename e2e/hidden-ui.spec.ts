@@ -245,7 +245,7 @@ test.describe('hidden interface', () => {
     await hide(page);
     await page.keyboard.press('t'); // a display key: it acts and the interface stays hidden
     await expect.poll(() => page.evaluate(() => window.__site!.getState().theme)).not.toBe(theme);
-    await page.keyboard.press('F2'); // the browser's keys pass through
+    await page.keyboard.press('F3'); // the browser's keys pass through (F2 locks: lock-screen.spec)
     expect(await uiHidden(page)).toBe(true);
     await page.keyboard.press('x'); // any other key brings it back
     await expect.poll(() => uiHidden(page)).toBe(false);

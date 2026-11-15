@@ -41,7 +41,14 @@ export type Action =
   | { t: 'menu/toggle' }
   | { t: 'card/toggle' }
   | { t: 'controls/toggle' }
-  | { t: 'keys/toggle' };
+  | { t: 'keys/toggle' }
+  /** The lock screen (what F2, Z and the menu's Lock screen row do). */
+  | { t: 'lock' }
+  /** Ends the login overlay at once (the first intro or the lock screen), as a skip does. */
+  | { t: 'intro/done' };
+
+/** The lock screen's step: the clock, the still login, the login animation. */
+export type LockStep = 'clock' | 'login' | 'unlock';
 
 export interface NavCategory {
   id: string;
@@ -57,9 +64,13 @@ export interface AppState {
   sound: boolean;
   antialias: boolean;
   cityShown: boolean;
+  cityPaused: boolean;
   theme: 'dark' | 'light';
   uiHidden: boolean;
+  /** The login overlay shows: the first intro, or the lock screen (see `lock`). */
   intro: boolean;
+  /** The lock screen's step while it shows; null otherwise (the first intro has none). */
+  lock: LockStep | null;
   controls: boolean;
   nav: Record<WheelId, NavCategory[]>;
 }

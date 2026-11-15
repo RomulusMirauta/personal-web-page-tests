@@ -170,7 +170,7 @@ test.describe('Controls screen (? / F1)', () => {
     await expect(menuTrigger(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through', async ({ page }) => {
+  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through (F2 locks: lock-screen.spec)', async ({ page }) => {
     await openApp(page);
     await page.evaluate(() => {
       const seen: Record<string, boolean> = {};
@@ -181,9 +181,9 @@ test.describe('Controls screen (? / F1)', () => {
     await expect(dialog(page)).toBeVisible();
     await page.keyboard.press('F1');
     await expect(dialog(page)).toHaveCount(0);
-    await page.keyboard.press('F2');
+    await page.keyboard.press('F3');
     const prevented = await page.evaluate(() => (window as unknown as { __prevented: Record<string, boolean> }).__prevented);
-    expect(prevented).toEqual({ F1: true, F2: false });
+    expect(prevented).toEqual({ F1: true, F3: false });
     expect(page.context().pages()).toHaveLength(1);
   });
 

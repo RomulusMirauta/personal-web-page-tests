@@ -164,3 +164,62 @@ test.describe('the tab-swipe hint', () => {
     await expect(page.locator(TAB)).toHaveCount(0);
   });
 });
+
+test.describe('I: the Hints switch from the keyboard', () => {
+  const toast = (page: Page) => page.locator('[data-toast]');
+  const controls = (page: Page) => page.getByRole('dialog', { name: 'Controls' });
+  /** The Hints row's toggle button, read while the menu is closed too (the role query skips a closed menu). */
+  const hintsSwitch = (page: Page) => page.locator('[data-hud="menu"] button[data-row="hints"]');
+
+  test('I switches the Hints row off and on (kept on the device), with a toast and an announcement each time; nothing else changes', async ({ page }) => {
+    await openApp(page);
+    await settle(page);
+    const before = await page.evaluate(() => {
+      const s = window.__site!.getState();
+      return { screen: s.screen, mode: s.mode, theme: s.theme, sound: s.sound, cityShown: s.cityShown };
+    });
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('i');
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(toast(page)).toContainText(/hints off/i);
+    await expect(toast(page).locator('kbd')).toHaveText('I');
+    await expect(page.locator('p[role="status"]')).toHaveText('Hints off');
+    // Kept on the device: still off after a reload.
+    await page.evaluate(() => sessionStorage.clear());
+    await openApp(page);
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('i');
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(toast(page)).toContainText(/hints on/i);
+    await expect(page.locator('p[role="status"]')).toHaveText('Hints on');
+    expect(
+      await page.evaluate(() => {
+        const s = window.__site!.getState();
+        return { screen: s.screen, mode: s.mode, theme: s.theme, sound: s.sound, cityShown: s.cityShown };
+      }),
+    ).toEqual(before);
+  });
+
+  test('the Hints row names its key (aria-keyshortcuts="I", an I key cap) while the single-key shortcuts are on, and not once K turned them off; I does nothing then', { tag: '@a11y' }, async ({ page }) => {
+    await openApp(page);
+    await settle(page);
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-keyshortcuts', 'I');
+    await expect(hintsSwitch(page).locator('kbd')).toHaveText('I');
+    await page.keyboard.press('k');
+    await expect(page.locator('html')).toHaveAttribute('data-shortcuts', 'off');
+    await expect(hintsSwitch(page)).not.toHaveAttribute('aria-keyshortcuts');
+    await expect(hintsSwitch(page).locator('kbd')).toHaveCount(0);
+    await page.keyboard.press('i');
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await expect(hintsSwitch(page)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the Controls screen lists I for the Hints switch', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press('F1');
+    await expect(controls(page)).toBeVisible();
+    const row = controls(page).locator('[data-row]').filter({ has: page.locator('dt kbd', { hasText: /^I$/ }) });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('dd')).toContainText(/hints/i);
+  });
+});

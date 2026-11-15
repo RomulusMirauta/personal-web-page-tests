@@ -4,17 +4,18 @@
 
 Black-box end-to-end tests for my portfolio app, **[romulus-mirauta.vercel.app](https://romulus-mirauta.vercel.app)**:
 an animated, keyboard-first "business card" whose landing page is a radial skill wheel, with Profile, Contact,
-QA Lab, Experience, Education and Projects screens and a printable, no-JavaScript `/cv/` page.
+QA Lab, Experience, Education and Projects screens, a Controls screen, a lock screen and a screen saver,
+and a printable, no-JavaScript `/cv/` page.
 
 The app's source is private. This repository is the **E2E layer** of its test suite, ported so that it runs
 against the production URL on its own, without any application code. It runs every day in GitHub Actions.
 
 | | |
 |---|---|
-| Tests | **444** Playwright tests in 49 spec files (385 desktop, 59 phone) + 31 unit tests |
+| Tests | **461** Playwright tests in 51 spec files (400 desktop, 61 phone) + 31 unit tests |
 | Run time | ~3 min for the full suite against production locally on 8 workers; ~4 min on CI (4 shards) |
 | Browsers | Chromium desktop 1920×1080 · Chromium phone 411×776 @ DPR 2.625, touch |
-| Tiers | `@smoke` 12 · `@critical` 67 · `@a11y` 122 · `@mobile` 40 |
+| Tiers | `@smoke` 12 · `@critical` 69 · `@a11y` 124 · `@mobile` 42 |
 
 ## The full suite (private repo), in numbers
 
@@ -62,7 +63,7 @@ More detail: [docs/test-strategy.md](docs/test-strategy.md).
 |---|---|
 | Smoke and core journeys | `smoke`, `intro`, `keyboard`, `history`, `history-origin`, `back-stays`, `chips` |
 | Accessibility | `a11y`, `a11y-matrix` (themes × key modes × laptop sizes), `wheel-a11y`, `focus-order`, `focus-return`, `naming`, `screen-names`, `reduced-motion`, `light-theme`, `text-floors` |
-| Screens and widgets | `contact-education`, `experience`, `projects`, `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `prefs`, `theme-live` |
+| Screens and widgets | `contact-education`, `experience`, `projects`, `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `lock-screen`, `screen-saver`, `prefs`, `theme-live` |
 | Pointer and touch | `pointer-intent`, `hub-aim`, `hints`, `scroll-input`, `scroll-areas`, `mobile`, `mobile-polish` |
 | Layout fit | `fit`, `screens-fit`, `line-breaks`, `header`, `header-dots`, `design-rules` |
 | CV, security, privacy | `cv`, `cv-nojs`, `cv-print`, `csp`, `not-found`, `privacy` |

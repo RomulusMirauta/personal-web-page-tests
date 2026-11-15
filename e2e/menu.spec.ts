@@ -127,9 +127,19 @@ test.describe('Display options menu', () => {
           await expect(page.getByRole('dialog', { name: 'Controls' })).toHaveCount(0);
           continue;
         }
+        if (name === 'Lock screen') {
+          // Locks the screen (lock-screen.spec), closing the menu; the test ends the lock at once.
+          await page.mouse.click(to.x, to.y);
+          await expect(page.getByRole('dialog', { name: 'Screen locked' })).toBeVisible();
+          await page.evaluate(() => window.__site!.dispatch({ t: 'intro/done' }));
+          await expect(page.getByRole('dialog', { name: 'Screen locked' })).toHaveCount(0);
+          continue;
+        }
         if (name === 'Hints') {
-          // Not app state: the gesture hints switch, kept on the device. Its pressed state toggles.
+          // Not app state: the gesture hints switch, kept on the device. Its pressed state toggles;
+          // its key cap names I, as the other rows name theirs.
           const button = rows.nth(i).locator(':scope > button');
+          await expect(button.locator('kbd')).toHaveText('I');
           await expect(button).toHaveAttribute('aria-pressed', 'true');
           await page.mouse.click(to.x, to.y);
           await expect(button, `${name}: the click toggled it`).toHaveAttribute('aria-pressed', 'false');
