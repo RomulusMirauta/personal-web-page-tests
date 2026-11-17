@@ -10,6 +10,15 @@ and a printable, no-JavaScript `/cv/` page.
 The app's source is private. This repository is the **E2E layer** of its test suite, ported so that it runs
 against the production URL on its own, without any application code. It runs every day in GitHub Actions.
 
+[![Nightly E2E](https://github.com/RomulusMirauta/personal-web-page-tests/actions/workflows/e2e.yml/badge.svg?event=schedule)](https://github.com/RomulusMirauta/personal-web-page-tests/actions/workflows/e2e.yml?query=event%3Aschedule)
+
+- **Latest report:** [romulusmirauta.github.io/personal-web-page-tests](https://romulusmirauta.github.io/personal-web-page-tests/),
+  the merged HTML report of the last nightly run against production: test names, results, errors and failure
+  screenshots. Traces and videos are left out of this public copy, and the page asks search engines not to index it.
+- **Last nightly run:** [`last-run.json`](https://romulusmirauta.github.io/personal-web-page-tests/last-run.json)
+  sits next to the report: when the run started, how long it took, its passed / failed / flaky / skipped counts
+  and a link to the GitHub Actions run, so the app (or anyone) can show the latest result.
+
 | | |
 |---|---|
 | Tests | **488** Playwright tests in 57 spec files (421 desktop, 67 phone) + 41 unit tests |
@@ -22,8 +31,8 @@ against the production URL on its own, without any application code. It runs eve
 
 | Layer | Size | What it covers |
 |---|---|---|
-| Unit / component (Vitest) | ~1,350 tests | pure layout and state logic, content validation, components in jsdom |
-| E2E (Playwright) | ~650 test runs | user journeys on the static build, white-box helpers included; **this repo is a black-box port of most of them, running against production** |
+| Unit / component (Vitest) | ~1,570 tests | pure layout and state logic, content validation, components in jsdom |
+| E2E (Playwright) | ~780 tests | user journeys on the static build, white-box helpers included; **this repo is a black-box port of most of them, running against production** |
 | Verification gates | 9 gates | build-level checks no single test can make (below) |
 
 The nine gates of the verification harness, one line each:
@@ -56,7 +65,8 @@ The nine gates of the verification harness, one line each:
 - **No analytics pollution.** Every browser context blocks the analytics hosts (`e2e/support/test.ts`), so
   test runs never count as visits.
 
-More detail: [docs/test-strategy.md](docs/test-strategy.md).
+More detail: [docs/test-strategy.md](docs/test-strategy.md) (one page), [docs/case-studies.md](docs/case-studies.md)
+(bugs found and fixed, and the tests that keep them fixed) and [docs/bug-reports/](docs/bug-reports/) (two sample reports).
 
 ## What is tested
 
@@ -98,7 +108,8 @@ e2e/support/privacy.ts    phone-number pattern + the business-number allowance (
 e2e/support/png.ts        tiny PNG decoder for pixel checks on screenshots
 e2e/*.spec.ts             the specs
 unit/                     unit tests of the helpers (the privacy pattern's corpus, the allowance with a dummy number)
-.github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded), HTML report artifact
+.github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded), HTML report artifact + GitHub Pages
+scripts/pages-report.ts   prepares the public report: no traces or videos, noindex, last-run.json
 ```
 
 Projects: `desktop-chromium` runs everything except `@mobile`; `phone-chromium` runs `@mobile` plus the

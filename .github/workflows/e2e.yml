@@ -3,6 +3,7 @@
 #   daily schedule       -> the full suite, sharded over 4 runners, one merged HTML report
 #   manual run           -> pick the tier and the URL (e.g. a preview deployment)
 # Every run uploads its HTML report (traces, screenshots and videos of failures inside).
+# The nightly report is also published on GitHub Pages, without traces and videos (job "pages").
 name: e2e
 
 on:
@@ -25,8 +26,9 @@ on:
 permissions:
   contents: read
 
+# Per event: a push to main never cancels the nightly run (and its report) in flight.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -98,30 +100,69 @@ jobs:
           path: all-blob-reports
           pattern: blob-report-*
           merge-multiple: true
-      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      # One HTML report for people, one JSON file for the counts in last-run.json.
+      - run: npx playwright merge-reports --reporter html,json ./all-blob-reports
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: merged-results.json
       - uses: actions/upload-artifact@v7
         with:
           name: playwright-report-full
           path: playwright-report/
           retention-days: 14
-      # Optional: publish the latest scheduled report on GitHub Pages
-      # (enable Pages with "GitHub Actions" as the source first).
-      - uses: actions/upload-pages-artifact@v5
-        if: github.event_name == 'schedule' && vars.PUBLISH_REPORT == 'true'
+      - uses: actions/upload-artifact@v7
         with:
-          path: playwright-report/
+          name: merged-results
+          path: merged-results.json
+          retention-days: 3
 
+  # The nightly report on GitHub Pages (https://<owner>.github.io/<repo>/): the scheduled run, or a
+  # manual full run against production, on main of this repository only (never a pull request or a
+  # fork). It publishes when tests fail too: the report shows the failure. Traces and videos are
+  # removed first; screenshots, test names and results stay. One-time setup: repository Settings ->
+  # Pages -> Source "GitHub Actions", then the repository variable PUBLISH_REPORT = true.
   pages:
     name: publish report
     needs: report
-    if: github.event_name == 'schedule' && vars.PUBLISH_REPORT == 'true'
+    if: >-
+      ${{ !cancelled() && needs.report.result == 'success'
+      && vars.PUBLISH_REPORT == 'true'
+      && github.repository == 'RomulusMirauta/personal-web-page-tests'
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'schedule'
+          || (github.event_name == 'workflow_dispatch' && inputs.base_url == 'https://romulus-mirauta.vercel.app')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: playwright-report-full
+          path: playwright-report
+      - uses: actions/download-artifact@v8
+        with:
+          name: merged-results
+          path: .
+      - name: Strip traces and videos, add noindex and last-run.json
+        run: >-
+          node scripts/pages-report.ts --report playwright-report --results merged-results.json --out _site
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          --app-url "${{ env.BASE_URL }}"
+      - uses: actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site/
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v5.0.1
