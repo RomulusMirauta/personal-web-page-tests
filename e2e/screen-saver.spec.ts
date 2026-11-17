@@ -93,7 +93,7 @@ test.describe('Screen saver', () => {
 
   test('never over the lock screen', async ({ page }) => {
     await open(page);
-    await page.keyboard.press('F2');
+    await page.keyboard.press('z');
     await expect(page.getByRole('dialog', { name: 'Screen locked' })).toBeVisible();
     await idleWindow(page);
     expect(await saver(page)).toBeNull();

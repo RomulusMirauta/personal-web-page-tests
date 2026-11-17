@@ -1,6 +1,6 @@
 import type { Browser } from '@playwright/test';
 import { openApp } from './support/app';
-import { PHONE_RE } from './support/privacy';
+import { hasBusinessPhone, otherPhones, phoneLinkProblems } from './support/privacy';
 import { expect, newContext, test } from './support/test';
 
 /**
@@ -71,12 +71,14 @@ test.describe('/cv/ without JavaScript', { tag: '@all-devices' }, () => {
     expect(norm((await stack.textContent()) ?? '').length).toBeGreaterThan(20);
   });
 
-  test('never shows a phone number', async ({ page }) => {
+  test('shows no phone number but the business one (4355), and that one at least once', async ({ page }) => {
     await page.goto('/cv/');
     const html = await page.content();
     const text = (await page.locator('body').textContent()) ?? '';
-    expect(PHONE_RE.test(html), 'a phone-like number in the HTML').toBe(false);
-    expect(PHONE_RE.test(text), 'a phone-like number in the text').toBe(false);
+    expect(otherPhones(html), 'another phone-like number in the HTML').toEqual([]);
+    expect(otherPhones(text), 'another phone-like number in the text').toEqual([]);
+    expect(phoneLinkProblems(html), 'tel: / wa.me links').toEqual([]);
+    expect(hasBusinessPhone(text), 'the business number is on the page').toBe(true);
   });
 
   test('is reachable from the main page without scripts', { tag: '@smoke' }, async ({ page }) => {

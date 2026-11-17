@@ -53,7 +53,7 @@ test('T, V, A, P and K are saved and restored before hydration; the menu shows t
   expect(await pressed(page, 'Light theme')).toBe('true');
   expect(await pressed(page, 'Smooth edges')).toBe('true');
   expect(await pressed(page, 'Sound')).toBe('true');
-  expect(await pressed(page, 'City')).toBe('true');
+  expect(await pressed(page, 'Show city')).toBe('true');
   expect(await pressed(page, 'Pause city animation')).toBe('true');
   expect(await pressed(page, /^Keys/)).toBe('false');
 

@@ -5,8 +5,8 @@ import { expect, test } from './support/test';
 import type { LockStep } from './support/types';
 
 /**
- * The lock screen: F2 always, Z while the single-key shortcuts are on, or the Display options
- * menu's Lock screen row. Three steps, each moved on by one key, click or tap:
+ * The lock screen: Z while the single-key shortcuts are on, or the Display options menu's Lock
+ * screen row (F2 is the browser's again since 4354: it never locks). Three steps, each moved on by one key, click or tap:
  *   1. the clock (time and date), "Press any key to unlock" ("Tap to unlock" on a touch screen);
  *      it stays until an input;
  *   2. the login screen, still: the empty password box and its hint, "… to log in";
@@ -68,7 +68,7 @@ async function unlocked(page: Page): Promise<void> {
 }
 
 test.describe('Lock screen', () => {
-  test('F2 from a skill tree: the clock (it stays), the still login, the login animation, then the Skills hub; keys never reach the app', { tag: '@critical' }, async ({ page }) => {
+  test('Z from a skill tree: the clock (it stays), the still login, the login animation, then the Skills hub; keys never reach the app', { tag: '@critical' }, async ({ page }) => {
     await openReal(page, async () => {
       const cats = await categoryIds(page);
       await dispatch(page, { t: 'cat/open', cat: cats[1] ?? cats[0] });
@@ -76,7 +76,7 @@ test.describe('Lock screen', () => {
     expect((await appState(page)).mode.kind).toBe('detail');
     const historyBefore = await page.evaluate(() => history.length);
 
-    await page.keyboard.press('F2');
+    await page.keyboard.press('z');
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
     expect(await lockStep(page)).toBe('clock');
@@ -118,13 +118,13 @@ test.describe('Lock screen', () => {
 
   test('an input right after a step change is ignored: a double press moves one step', async ({ page }) => {
     await openReal(page);
-    // F2, then Enter on the dialog the moment it has focus (in the page itself, so no round trip
+    // Z, then Enter on the dialog the moment it has focus (in the page itself, so no round trip
     // delays it): well inside the guard window.
     const gap = await page.evaluate(
       () =>
         new Promise<number>((resolve) => {
           const t0 = performance.now();
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', bubbles: true, cancelable: true }));
           const wait = () => {
             const el = document.activeElement;
             if (el?.getAttribute('role') !== 'dialog') return void requestAnimationFrame(wait);
@@ -142,8 +142,20 @@ test.describe('Lock screen', () => {
     await advance(page, 'login', () => page.keyboard.press('Enter'));
   });
 
-  test('Z locks while the single-key shortcuts are on; with them off only F2 does', async ({ page }) => {
+  test('Z locks while the single-key shortcuts are on; F2 never locks and is left to the browser; with the shortcuts off only the menu row locks', async ({ page }) => {
     await openReal(page);
+    // F2 with the shortcuts on: nothing (it was the lock key until 4353), and not prevented.
+    await page.evaluate(() => {
+      const seen: Record<string, boolean> = {};
+      (window as unknown as { __prevented: Record<string, boolean> }).__prevented = seen;
+      window.addEventListener('keydown', (e) => (seen[e.key] = e.defaultPrevented));
+    });
+    await page.keyboard.press('F2');
+    await frames(page);
+    expect(await lockStep(page)).toBeNull();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __prevented: Record<string, boolean> }).__prevented)).toEqual({ F2: false });
+
     await page.keyboard.press('z');
     await expect(dialog(page)).toBeVisible();
     await advance(page, 'login', () => page.keyboard.press('Enter'));
@@ -152,10 +164,16 @@ test.describe('Lock screen', () => {
     await page.keyboard.press('k');
     await expect(page.locator('html')).toHaveAttribute('data-shortcuts', 'off');
     await page.keyboard.press('z');
+    await page.keyboard.press('F2');
     await frames(page);
     expect(await lockStep(page)).toBeNull();
     await expect(dialog(page)).toHaveCount(0);
-    await page.keyboard.press('F2');
+    // No key locks now: the menu row does, and names no key.
+    await menuTrigger(page).click();
+    const row = page.getByRole('button', { name: 'Lock screen' });
+    await expect(row).not.toHaveAttribute('aria-keyshortcuts');
+    await expect(row.locator('kbd')).toHaveCount(0);
+    await row.click();
     await expect(dialog(page)).toBeVisible();
   });
 
@@ -168,7 +186,7 @@ test.describe('Lock screen', () => {
       .evaluateAll((lis) => lis.map((li) => li.querySelector(':scope > * > span')?.textContent ?? ''));
     expect(names.indexOf('Lock screen'), 'right after Hide interface').toBe(names.indexOf('Hide interface') + 1);
     const row = page.getByRole('button', { name: 'Lock screen' });
-    await expect(row).toHaveAttribute('aria-keyshortcuts', 'Z F2');
+    await expect(row).toHaveAttribute('aria-keyshortcuts', 'Z');
     await row.click();
     await expect(dialog(page)).toBeVisible();
     expect(await appState(page)).toMatchObject({ screen: 'skills', intro: true });
@@ -186,11 +204,11 @@ test.describe('Lock screen', () => {
     await expectHashSettles(page, '');
   });
 
-  test('a hidden interface: F2 locks over it, and the interface is back after the unlock', async ({ page }) => {
+  test('a hidden interface: Z locks over it, and the interface is back after the unlock', async ({ page }) => {
     await openReal(page);
     await page.keyboard.press('h');
     await expect(page.locator('html')).toHaveAttribute('data-ui', 'hidden');
-    await page.keyboard.press('F2');
+    await page.keyboard.press('z');
     await expect(dialog(page)).toBeVisible();
     expect(await page.evaluate(() => window.__site!.getState().uiHidden)).toBe(false);
     await advance(page, 'login', () => page.keyboard.press('Enter'));
@@ -202,7 +220,7 @@ test.describe('Lock screen', () => {
 
   test('screen readers: a modal dialog named "Screen locked" whose live region says each step; axe finds nothing serious', { tag: '@a11y' }, async ({ page }) => {
     await openReal(page);
-    await page.keyboard.press('F2');
+    await page.keyboard.press('z');
     await expect(dialog(page)).toHaveAttribute('aria-modal', 'true');
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('dialog');
     const status = dialog(page).getByRole('status');

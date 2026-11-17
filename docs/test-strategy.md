@@ -86,8 +86,14 @@ sleeps and retries, the app was built to be testable:
 - A **phone-number pattern** with an adversarial corpus (`unit/phone-pattern.spec.ts`): every spelling
   people use must match, and look-alikes in minified code and SVG path data must not. Every sample is
   built from zero digits at runtime, so no number is ever written into the repository.
-- `privacy.spec.ts` applies it to the visible text, HTML, JSON-LD and vCard of every public page.
-- `csp.spec.ts` checks the live Content-Security-Policy (header and meta): `default-src 'self'`,
+- One number is allowed: the owner's business number (shown since app version 4355). The suite knows it
+  only by its SHA-256, as the app's own guards do; the unit corpus tests the allowance with a dummy number
+  and its hash. A foreign number ending in the same digits, a national `tel:` target, any other `wa.me`
+  number, `sms:` and `whatsapp.com` links all fail.
+- `privacy.spec.ts` applies it to the visible text, HTML, JSON-LD and vCard of every public page: no
+  number but the business one, which the JSON-LD `telephone` and the vCard's single `TEL` must be.
+- `csp.spec.ts` checks the live Content-Security-Policy (header and meta; against a local static server,
+  which sends no headers, the meta only): `default-src 'self'`,
   `object-src 'none'`, no `unsafe-eval`, only the expected analytics hosts, framing denied, and no
   policy violation while a visitor uses every screen.
 

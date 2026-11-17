@@ -9,6 +9,13 @@ import { expect, test } from './support/test';
  * it and expect no violation.
  */
 
+/**
+ * The host sends the header; a local static server (a build checked before it ships, BASE_URL on
+ * localhost / 127.0.0.1) sends none, so there only the <meta> copy is checked.
+ */
+const BASE_URL = (process.env.BASE_URL ?? 'https://romulus-mirauta.vercel.app').replace(/\/+$/, '');
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(BASE_URL);
+
 /** The analytics the app is allowed to load: a page-view counter (script host and beacon host). */
 const ALLOWED_THIRD_PARTY = [/^https:\/\/gc\.zgo\.at$/, /^https:\/\/([a-z0-9-]+|\*)\.goatcounter\.com$/];
 
@@ -78,11 +85,16 @@ test.describe('Content-Security-Policy', { tag: '@all-devices' }, () => {
     for (const path of [appPath(), '/cv/', '/this-page-does-not-exist/']) {
       const response = await request.get(path);
       const header = response.headers()['content-security-policy'];
-      expect(header, `${path}: CSP header`).toBeTruthy();
-      const fromHeader = parse(header);
-      expectStrict(fromHeader, `${path} header`);
-      // The header also forbids framing (a <meta> policy cannot).
-      expect(fromHeader.get('frame-ancestors'), `${path}: frame-ancestors`).toEqual(["'none'"]);
+      if (LOCAL_HOST && !header) {
+        // A local static server (a pre-release build) sends no host headers: only the <meta> is checked.
+        test.info().annotations.push({ type: 'note', description: `${path}: no CSP header from the local server ${BASE_URL}` });
+      } else {
+        expect(header, `${path}: CSP header`).toBeTruthy();
+        const fromHeader = parse(header);
+        expectStrict(fromHeader, `${path} header`);
+        // The header also forbids framing (a <meta> policy cannot).
+        expect(fromHeader.get('frame-ancestors'), `${path}: frame-ancestors`).toEqual(["'none'"]);
+      }
 
       const html = await response.text();
       const metas = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/gi)];

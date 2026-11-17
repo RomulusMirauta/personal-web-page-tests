@@ -170,7 +170,7 @@ test.describe('Controls screen (? / F1)', () => {
     await expect(menuTrigger(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through (F2 locks: lock-screen.spec)', async ({ page }) => {
+  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through (F2 too: no lock key since 4354, lock-screen.spec)', async ({ page }) => {
     await openApp(page);
     await page.evaluate(() => {
       const seen: Record<string, boolean> = {};

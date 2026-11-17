@@ -135,11 +135,11 @@ test.describe('Display options menu', () => {
           await expect(page.getByRole('dialog', { name: 'Screen locked' })).toHaveCount(0);
           continue;
         }
-        if (name === 'Hints') {
-          // Not app state: the gesture hints switch, kept on the device. Its pressed state toggles;
-          // its key cap names I, as the other rows name theirs.
+        if (name === 'Hints' || name === 'Screen saver') {
+          // Not app state: the gesture hints and screen saver switches, kept on the device. The
+          // pressed state toggles; the key cap names I / N, as the other rows name theirs.
           const button = rows.nth(i).locator(':scope > button');
-          await expect(button.locator('kbd')).toHaveText('I');
+          await expect(button.locator('kbd')).toHaveText(name === 'Hints' ? 'I' : 'N');
           await expect(button).toHaveAttribute('aria-pressed', 'true');
           await page.mouse.click(to.x, to.y);
           await expect(button, `${name}: the click toggled it`).toHaveAttribute('aria-pressed', 'false');
@@ -474,7 +474,7 @@ test.describe('Display options menu', () => {
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
   });
 
-  test('C on the focused Pause city row keeps focus in the open menu (on City), never on the page', { tag: '@a11y' }, async ({ page }) => {
+  test('C on the focused Pause city row keeps focus in the open menu (on Show city), never on the page', { tag: '@a11y' }, async ({ page }) => {
     await openApp(page);
     await settle(page);
     await trigger(page).focus();
@@ -486,10 +486,10 @@ test.describe('Display options menu', () => {
     await expect(page.getByRole('button', { name: 'Pause city animation' })).toBeDisabled();
     // A frame later the browser has dropped focus from the disabled row: it must not reach the page.
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await expect(page.getByRole('button', { name: 'City', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Show city', exact: true })).toBeFocused();
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab');
-    expect((await focused(page)).text, 'Tab goes on from City, past the unavailable row').toMatch(/^hide interface/i);
+    expect((await focused(page)).text, 'Tab goes on from Show city, past the unavailable row').toMatch(/^screen saver/i);
   });
 });
 
@@ -519,5 +519,34 @@ test.describe('Display options menu on a phone', () => {
     await tapTrigger();
     await page.evaluate(() => (location.hash = '#/profile'));
     await expect(trigger(page), 'a hash change closes the menu').toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+test.describe('Display options menu: four groups (4356)', () => {
+  test('the rows come in four groups, each after a thin rule: display, interface, sound, the CV and Controls', async ({ page }) => {
+    await openApp(page);
+    await settle(page);
+    await trigger(page).click();
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
+    const rows = await plate(page)
+      .locator(':scope > li')
+      .evaluateAll((lis) =>
+        lis.map((li) => {
+          const cs = getComputedStyle(li);
+          // A group starts with a rule: a thin top border on its first row.
+          return { name: li.querySelector(':scope > * > span')?.textContent ?? '', rule: parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' };
+        }),
+      );
+    const groups: string[][] = [];
+    for (const r of rows) {
+      if (r.rule || groups.length === 0) groups.push([]);
+      groups[groups.length - 1].push(r.name);
+    }
+    expect(groups).toEqual([
+      ['Light theme', 'Smooth edges', 'Show city', 'Pause city', 'Screen saver'],
+      ['Hints', 'Keys', 'Hide interface', 'Lock screen'],
+      ['Sound'],
+      ['View full CV', 'Controls'],
+    ]);
   });
 });

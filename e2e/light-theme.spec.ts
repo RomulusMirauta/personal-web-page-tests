@@ -161,3 +161,36 @@ test.describe('theme contrast', { tag: '@a11y' }, () => {
     expect(low, low.slice(0, 10).join('\n')).toEqual([]);
   });
 });
+
+test.describe('light theme: non-text contrast (4356)', () => {
+  test('light: an inactive header dot reaches 3:1 on the background behind it (WCAG 1.4.11)', async ({ page }) => {
+    await openApp(page, { theme: 'light' });
+    await settle(page);
+    const pairs = await page.locator('header[data-hud] ol li:not([data-active]) button').evaluateAll((buttons) => {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const rgba = (c: string): [number, number, number, number] => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      return buttons.map((button) => {
+        // The dot is drawn by the button's ::before; behind it, the first opaque background up the tree.
+        const [r, g, b] = rgba(getComputedStyle(button, '::before').backgroundColor);
+        let bg: [number, number, number] = [255, 255, 255];
+        for (let el: Element | null = button; el; el = el.parentElement) {
+          const c = rgba(getComputedStyle(el).backgroundColor);
+          if (c[3] === 1) {
+            bg = [c[0], c[1], c[2]];
+            break;
+          }
+        }
+        return { name: button.getAttribute('title') ?? '', dot: [r, g, b] as [number, number, number], bg };
+      });
+    });
+    expect(pairs.length, 'inactive dots').toBeGreaterThan(0);
+    for (const p of pairs) expect(contrast(p.dot, p.bg), `${p.name} dot`).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -161,23 +161,25 @@ test('the Experience timeline fades the edge that hides content; the footer offe
   expect(hints.filter((t) => /scroll/i.test(t))).toHaveLength(1);
 });
 
-test('Contact: the CV and contact card buttons stay inside their column and end on its right edge', async ({ page }) => {
+test('Contact: the CV and contact card buttons (under Open to work since 4356) stay inside their column and end on its right edge', async ({ page }) => {
   await openApp(page);
   await dispatch(page, { t: 'tab/set', screen: 'contact' });
   await settle(page);
   await cssAtRest(page);
   const r = await page.evaluate(() => {
-    // The CV and contact card row (Download CV, the vCard, the printable CV): every link of the row.
+    // The CV and contact card row (Download CV, Save vCard, View full CV): every link of the row.
     const buttons = [...document.querySelector('a[download]')!.parentElement!.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
-    const column = document.querySelector('a[download]')!.closest('[data-scroll]')!;
-    const box = column.getBoundingClientRect();
-    const cs = getComputedStyle(column);
+    // Its column: the left one, under Open to work (Find me online takes the right one).
+    const open = [...document.querySelectorAll('section[aria-label="Contact"] h3')]
+      .find((h) => /^open to work$/i.test(h.textContent?.trim() ?? ''))!
+      .closest('section')!;
+    const box = open.getBoundingClientRect();
     return {
       count: buttons.length,
       right: Math.max(...buttons.map((b) => b.right)),
       left: Math.min(...buttons.map((b) => b.left)),
-      contentRight: box.right - parseFloat(cs.paddingRight),
-      contentLeft: box.left + parseFloat(cs.paddingLeft),
+      contentRight: box.right,
+      contentLeft: box.left,
     };
   });
   expect(r.count).toBeGreaterThan(0);

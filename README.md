@@ -12,10 +12,11 @@ against the production URL on its own, without any application code. It runs eve
 
 | | |
 |---|---|
-| Tests | **461** Playwright tests in 51 spec files (400 desktop, 61 phone) + 31 unit tests |
-| Run time | ~3 min for the full suite against production locally on 8 workers; ~4 min on CI (4 shards) |
+| Tests | **488** Playwright tests in 57 spec files (421 desktop, 67 phone) + 41 unit tests |
+| Run time | ~3.3 min for the full suite locally on 8 workers; ~4 min on CI (4 shards) |
 | Browsers | Chromium desktop 1920×1080 · Chromium phone 411×776 @ DPR 2.625, touch |
-| Tiers | `@smoke` 12 · `@critical` 69 · `@a11y` 124 · `@mobile` 42 |
+| Tiers | `@smoke` 12 · `@critical` 76 · `@a11y` 124 · `@mobile` 44 |
+| Status | updated for app version 4356 and green against a local 4356 build; **pending: runs against production once 4356 ships**; until then this branch expects 4356 content that production does not have yet |
 
 ## The full suite (private repo), in numbers
 
@@ -34,7 +35,7 @@ The nine gates of the verification harness, one line each:
 5. **Smoothness**: frame-time and long-animation-frame budgets at 60 Hz and with a 4× CPU slowdown.
 6. **Accessibility**: axe with no serious/critical issue on every screen, keyboard-only flow, reduced motion, `/cv/` without JS.
 7. **Lighthouse**: median of 3 runs; performance ≥ 90, the other categories at 100.
-8. **Legal / privacy**: no third-party names or assets shipped, no phone number anywhere.
+8. **Legal / privacy**: no third-party names or assets shipped, no phone number but the owner's business one.
 9. **Content**: schema validation, CV coverage, content budget.
 
 ## Test strategy, in short
@@ -61,12 +62,12 @@ More detail: [docs/test-strategy.md](docs/test-strategy.md).
 
 | Area | Specs |
 |---|---|
-| Smoke and core journeys | `smoke`, `intro`, `keyboard`, `history`, `history-origin`, `back-stays`, `chips` |
-| Accessibility | `a11y`, `a11y-matrix` (themes × key modes × laptop sizes), `wheel-a11y`, `focus-order`, `focus-return`, `naming`, `screen-names`, `reduced-motion`, `light-theme`, `text-floors` |
-| Screens and widgets | `contact-education`, `experience`, `projects`, `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `lock-screen`, `screen-saver`, `prefs`, `theme-live` |
+| Smoke and core journeys | `smoke`, `intro` (order and pace), `keyboard`, `history`, `history-origin`, `back-stays`, `chips` |
+| Accessibility | `a11y`, `a11y-matrix` (themes × key modes × laptop sizes), `wheel-a11y`, `focus-order`, `focus-return`, `naming`, `screen-names`, `reduced-motion`, `light-theme` (text and non-text contrast), `text-floors`, `hover-underline` |
+| Screens and widgets | `contact-education`, `contact-links`, `experience`, `in-numbers`, `timeline-content`, `projects`, `qa-lab`, `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `lock-screen`, `screen-saver`, `prefs`, `theme-live` |
 | Pointer and touch | `pointer-intent`, `hub-aim`, `hints`, `scroll-input`, `scroll-areas`, `mobile`, `mobile-polish` |
 | Layout fit | `fit`, `screens-fit`, `line-breaks`, `header`, `header-dots`, `design-rules` |
-| CV, security, privacy | `cv`, `cv-nojs`, `cv-print`, `csp`, `not-found`, `privacy` |
+| CV, SEO, security, privacy | `cv`, `cv-nojs`, `cv-print`, `structured-data`, `csp`, `not-found`, `privacy` |
 
 ## Run it
 
@@ -81,6 +82,7 @@ npm run test:a11y              # accessibility checks
 npm run test:unit              # unit tests of the suite's own helpers (no browser)
 npx playwright test --project=phone-chromium
 BASE_URL=https://<preview>.vercel.app npm test   # any other deployment
+BASE_URL=http://127.0.0.1:4356 npm test          # a local build before it ships (no host headers: CSP meta only)
 npm run report                 # open the last HTML report
 ```
 
@@ -92,10 +94,10 @@ e2e/support/test.ts       the suite's test(): blocks analytics in every context
 e2e/support/app.ts        openApp / dispatch / settle, roles-first locators, hash-route helpers
 e2e/support/types.ts      local types of the test-hook API (no app code imported)
 e2e/support/axe.ts        axe scan: serious + critical, required rules, known-finding allow-list
-e2e/support/privacy.ts    phone-number pattern used by the privacy specs
+e2e/support/privacy.ts    phone-number pattern + the business-number allowance (known by its hash only)
 e2e/support/png.ts        tiny PNG decoder for pixel checks on screenshots
 e2e/*.spec.ts             the specs
-unit/                     unit tests of the helpers (the privacy pattern's corpus)
+unit/                     unit tests of the helpers (the privacy pattern's corpus, the allowance with a dummy number)
 .github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded), HTML report artifact
 ```
 

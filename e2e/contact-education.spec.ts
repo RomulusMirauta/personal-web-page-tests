@@ -4,8 +4,8 @@ import { expect, test } from './support/test';
 
 /**
  * The Contact and Education sections. Contact gathers every way to reach the owner (email, LinkedIn,
- * the CV, the contact card, the printable CV) under an "Open to work" status whose lit dot is never
- * clipped, and says how visits are counted. Education puts schools, jobs and the gaps between jobs
+ * the business phone, the CV, the contact card, the full CV page, "Find me online") under an "Open to
+ * work" status whose lit dot is never clipped, and says how visits are counted. Education puts schools, jobs and the gaps between jobs
  * on one timeline, with an at-a-glance chart that says the same in words; Experience shows the work
  * history only. On a phone the band shows a short form of a long section name; its name stays whole.
  */
@@ -39,7 +39,7 @@ test.describe('Contact and Education sections', () => {
     }
   });
 
-  test('Contact: email, LinkedIn, the CV, the contact card and the printable CV; how visits are counted', { tag: '@critical' }, async ({ page }) => {
+  test('Contact: email, LinkedIn, the CV, the contact card and View full CV; how visits are counted', { tag: '@critical' }, async ({ page }) => {
     await openApp(page);
     await show(page, 'contact');
     const region = contact(page);
@@ -50,7 +50,9 @@ test.describe('Contact and Education sections', () => {
     // The CV and contact card row.
     await expect(region.getByRole('link', { name: 'Download CV' })).toHaveAttribute('href', /\.pdf$/);
     await expect(region.locator('a[href$=".vcf"]')).toHaveAttribute('download', '');
-    await expect(region.getByRole('link', { name: /printable cv/i })).toHaveAttribute('href', /\/cv\/$/);
+    // "View full CV" (4355; was "Printable CV"): the list view of /cv/.
+    await expect(region.getByRole('link', { name: 'View full CV' })).toHaveAttribute('href', /\/cv\/$/);
+    await expect(region.getByRole('link', { name: /printable cv/i })).toHaveCount(0);
     // The analytics notice: cookieless counting, said where the visitor can read it.
     await expect(region.locator('[data-privacy]')).toContainText(/no cookies/i);
   });
@@ -136,6 +138,8 @@ async function expectStatusDotInside(page: Page): Promise<void> {
   const r = await page.evaluate(() => {
     const dot = document.querySelector<HTMLElement>('section[aria-label="Contact"] [aria-labelledby] p > span[aria-hidden="true"]');
     if (!dot) return null;
+    // On a phone Open to work comes after Find me online (4356): bring it into view as a visitor would.
+    dot.scrollIntoView({ block: 'center', behavior: 'instant' });
     const px = (v: string) => Number.parseFloat(v) || 0;
     /** The dot's painted box now: its border box grown by every box shadow (offset, blur, spread). */
     const painted = () => {
