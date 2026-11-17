@@ -4,7 +4,7 @@
  *   node scripts/pages-report.ts --report playwright-report --results merged-results.json \
  *     --out _site --run-url https://github.com/<owner>/<repo>/actions/runs/<id> --app-url https://…
  *
- * - copies the report without traces and videos (test names, results, errors and screenshots stay);
+ * - copies the report without traces (test names, results, errors, screenshots and failure videos stay);
  * - adds <meta name="robots" content="noindex"> to index.html, so the report stays out of search engines;
  * - writes last-run.json next to it: when the run started, its counts and its URL. GitHub Pages
  *   serves it with `Access-Control-Allow-Origin: *`, so the app can read it later.
@@ -17,8 +17,8 @@ import { pathToFileURL } from 'node:url';
 
 export const NOINDEX = '<meta name="robots" content="noindex">';
 
-/** Attachments that are never published: trace archives and videos (they replay every page in full). */
-const DROPPED_FILE = /\.(zip|webm|mp4|trace)$/i;
+/** Attachments that are never published: trace archives (full network log, storage and page snapshots). */
+const DROPPED_FILE = /\.(zip|trace)$/i;
 /** The report's embedded trace viewer: without traces it has nothing to show. */
 const DROPPED_DIR = new Set(['trace']);
 

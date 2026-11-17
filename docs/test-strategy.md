@@ -48,8 +48,8 @@ read-only; only the publishing job may write to Pages.
   the viewport, no overlap, ≥ 12 px text, ≥ 24 px targets), not pixels.
 - A new or changed spec must pass `--repeat-each=3` on 8 workers. Locally a failure is a failure; CI retries once and
   reports the retry as **flaky**. A flaky test is fixed or removed, never left in place.
-- Traces, screenshots and videos are kept for failures. The public nightly report keeps screenshots and drops traces
-  and videos.
+- Traces, screenshots and videos are kept for failures. The public nightly report keeps screenshots and videos and drops
+  traces.
 
 ## Accessibility, privacy and security checks
 

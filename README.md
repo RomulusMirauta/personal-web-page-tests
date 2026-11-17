@@ -14,7 +14,7 @@ against the production URL on its own, without any application code. It runs eve
 
 - **Latest report:** [romulusmirauta.github.io/personal-web-page-tests](https://romulusmirauta.github.io/personal-web-page-tests/),
   the merged HTML report of the last nightly run against production: test names, results, errors and failure
-  screenshots. Traces and videos are left out of this public copy, and the page asks search engines not to index it.
+  screenshots and failure videos. Traces are left out of this public copy, and the page asks search engines not to index it.
 - **Last nightly run:** [`last-run.json`](https://romulusmirauta.github.io/personal-web-page-tests/last-run.json)
   sits next to the report: when the run started, how long it took, its passed / failed / flaky / skipped counts
   and a link to the GitHub Actions run, so the app (or anyone) can show the latest result.
@@ -109,7 +109,7 @@ e2e/support/png.ts        tiny PNG decoder for pixel checks on screenshots
 e2e/*.spec.ts             the specs
 unit/                     unit tests of the helpers (the privacy pattern's corpus, the allowance with a dummy number)
 .github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded), HTML report artifact + GitHub Pages
-scripts/pages-report.ts   prepares the public report: no traces or videos, noindex, last-run.json
+scripts/pages-report.ts   prepares the public report: no traces, noindex, last-run.json
 ```
 
 Projects: `desktop-chromium` runs everything except `@mobile`; `phone-chromium` runs `@mobile` plus the

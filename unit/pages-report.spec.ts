@@ -3,11 +3,11 @@ import { NOINDEX, addNoindex, keepInPublishedReport, lastRun } from '../scripts/
 
 /** The nightly report published on GitHub Pages: what it keeps, what it drops, what it adds. */
 
-test('the published report keeps the page, its assets and screenshots, and drops traces and videos', () => {
-  for (const kept of ['index.html', 'data/0a1b.png', 'data/0a1b.jpeg', 'data/0a1b.md', 'data/0a1b.txt', 'assets/app.js']) {
+test('the published report keeps the page, its assets, screenshots and videos, and drops traces', () => {
+  for (const kept of ['index.html', 'data/0a1b.png', 'data/0a1b.jpeg', 'data/0a1b.md', 'data/0a1b.txt', 'data/0a1b.webm', 'assets/app.js']) {
     expect(keepInPublishedReport(kept), kept).toBe(true);
   }
-  for (const dropped of ['data/0a1b.zip', 'data/0a1b.webm', 'data\\0a1b.WEBM', 'trace/index.html', 'trace/sw.bundle.js']) {
+  for (const dropped of ['data/0a1b.zip', 'data\\0a1b.ZIP', 'trace/index.html', 'trace/sw.bundle.js']) {
     expect(keepInPublishedReport(dropped), dropped).toBe(false);
   }
 });
