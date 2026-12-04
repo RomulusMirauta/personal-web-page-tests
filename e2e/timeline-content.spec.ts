@@ -3,8 +3,8 @@ import { dispatch, openApp, settle } from './support/app';
 import { expect, test } from './support/test';
 
 /**
- * Timeline content (4355–4356), checked from what the screens show:
- *   - the Remote Work side role (Senior QA Automation Engineer, freelance, remote, Aug 2020 to now) on
+ * Timeline content (app 4355–4363), checked from what the screens show:
+ *   - the Freelancing side role (Senior QA Automation Engineer, freelance, remote, Aug 2020 to now) on
  *     Experience, and named "alongside" a career break on Education;
  *   - each career break lists its items newest first (undated ones last), so the refreshers read
  *     Playwright, then Cypress, then Selenium;
@@ -19,7 +19,10 @@ async function show(page: Page, screen: string): Promise<void> {
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-/** "Feb 2026", "Dec 2025 – Feb 2026", "Aug – Sep 2025" → [start, end] in months since year 0; null if undated. */
+/**
+ * "Feb 2026", "Dec 2025 – Feb 2026", "Aug – Sep 2025", "2019 – Jul 2020" → [start, end] in months since year 0
+ * (a bare year starts in its January); null if undated.
+ */
 function monthRange(text: string): [number, number] | null {
   const parts = text.trim().split(/\s*[–-]\s*/);
   const parse = (s: string, fallbackYear?: number): number | null => {
@@ -31,21 +34,39 @@ function monthRange(text: string): [number, number] | null {
   };
   const end = parse(parts[parts.length - 1]);
   if (end === null) return null;
-  const start = parts.length > 1 ? parse(parts[0], Math.floor(end / 12)) : end;
+  const bareYear = parts.length > 1 ? /^(\d{4})$/.exec(parts[0].trim()) : null;
+  const start = bareYear ? Number(bareYear[1]) * 12 : parts.length > 1 ? parse(parts[0], Math.floor(end / 12)) : end;
   return start === null ? null : [start, end];
 }
 
 test.describe('timeline content', () => {
-  test('Experience: the Remote Work side role, freelance and remote, since Aug 2020', { tag: '@critical' }, async ({ page }) => {
+  test('Experience: the Freelancing side role, freelance and remote, since Aug 2020', { tag: '@critical' }, async ({ page }) => {
     await openApp(page);
     await show(page, 'experience');
-    const role = page.locator('section[aria-label="Experience"] li[data-kind="role"]').filter({ hasText: 'Remote Work' });
+    const role = page.locator('section[aria-label="Experience"] li[data-kind="role"]').filter({ hasText: 'Freelancing' });
     await expect(role).toHaveCount(1);
     await expect(role.locator('h4, h3').first()).toHaveText(/^Senior QA Automation Engineer$/);
     const text = await role.innerText();
     expect(text).toMatch(/aug 2020\s*[–-]\s*present/i);
     expect(text).toMatch(/\bfreelance\b/i);
     expect(text).toMatch(/\bremote\b/i);
+  });
+
+  test('Experience: every job opened (W) tells its full story (app 4361–4362 texts)', async ({ page }) => {
+    await openApp(page);
+    await show(page, 'experience');
+    await page.keyboard.press('w');
+    await expect(page.locator('section[aria-label="Experience"] li[data-entry]:not([data-open])')).toHaveCount(0);
+    const job = (org: string) => page.locator('section[aria-label="Experience"] li[data-kind="role"]').filter({ hasText: org });
+    // Flixier: the crawlers' scale and stack, the bug tracker's proof, pricing checks without a VPN or proxy.
+    await expect(job('Flixier')).toContainText('4,000+ URLs and 2,000+ pages');
+    await expect(job('Flixier')).toContainText('Puppeteer (JS) + Apps Script');
+    await expect(job('Flixier')).toContainText('400+ bugs');
+    await expect(job('Flixier')).toContainText('without a VPN or proxy');
+    // Suvoda's move to SaaS, Heaven Solutions' medical-device standards, SCC's accounts and tickets.
+    await expect(job('Suvoda')).toContainText('SaaS');
+    await expect(job('Heaven Solutions')).toContainText('ISO 13485 and IEC 62304');
+    for (const tool of ['Active Directory', 'Okta', 'TeamViewer', 'ServiceNow']) await expect(job('SCC')).toContainText(tool);
   });
 
   test('Education: each career break lists its items newest first, undated ones last; the refreshers read Playwright, Cypress, Selenium', async ({ page }) => {
@@ -55,8 +76,8 @@ test.describe('timeline content', () => {
       lis.map((li) => ({
         title: li.querySelector('h4, h3')?.textContent?.trim() ?? '',
         items: [...li.querySelectorAll(':scope ul > li')].map((item) => ({
-          dates: item.querySelector('[class*="itemDates"]')?.textContent?.trim() ?? '',
-          text: (item.querySelector('[class*="itemText"]') ?? item).textContent?.trim() ?? '',
+          dates: item.querySelector('[data-date], [class*="itemDates"]')?.textContent?.trim() ?? '',
+          text: (item.querySelector('[data-text], [class*="itemText"]') ?? item).textContent?.trim() ?? '',
         })),
       })),
     );
@@ -85,7 +106,7 @@ test.describe('timeline content', () => {
     await openApp(page);
     await show(page, 'education');
     const region = page.locator('section[aria-label="Education"]');
-    await expect(region).toContainText(/Alongside:[\s\S]*Senior QA Automation Engineer \(Remote Work, since 2020\)/);
+    await expect(region).toContainText(/Alongside:[\s\S]*Senior QA Automation Engineer \(Freelancing, since 2020\)/);
     const credentials = region.locator('p, li, div').filter({ hasText: /^Certificates?:/ }).last();
     await expect(credentials).toHaveText(/· Copies on request$/);
     // No certificate images anywhere.

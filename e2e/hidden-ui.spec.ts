@@ -21,7 +21,7 @@ const pinned = (page: Page) => page.locator('[data-pinned]');
 /**
  * A negative window: longer than the browser takes to re-hover what appears under a still pointer.
  * Nothing signals that a re-hover did not come, so the checks after it run once the window has
- * passed. This is browser behaviour, not an app timing.
+ * passed. This is browser behavior, not an app timing.
  */
 const REHOVER_MS = 700;
 
@@ -40,7 +40,7 @@ async function hide(page: Page): Promise<void> {
   await stageGone(page);
 }
 
-/** WCAG relative luminance of an sRGB colour (0–255 channels). */
+/** WCAG relative luminance of an sRGB color (0–255 channels). */
 const luminance = ([r, g, b]: number[]) => {
   const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -236,7 +236,7 @@ test.describe('hidden interface', () => {
     expect((await appState(page)).screen).toBe('experience');
   });
 
-  test('keys keep their behaviour, and a key reveal leaves the next click alone', async ({ page }) => {
+  test('keys keep their behavior, and a key reveal leaves the next click alone', async ({ page }) => {
     await openApp(page);
     await settle(page);
     const [first] = await categoryIds(page);

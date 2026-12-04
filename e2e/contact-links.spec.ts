@@ -7,10 +7,11 @@ import { expect, test } from './support/test';
  * Contact (4355–4356): "Find me online" (was "Every way to reach me") gathers every contact, the
  * business phone among them, plus six newer links (Resume as a Google Doc, Discord, WhatsApp to the
  * business number, the Hearthstone collection, PayPal, Buy Me a Coffee), each opening a new tab with
- * its icon. On desktop the CV and contact card sits under Open to work (left column) and Find me
- * online fills the right column, in two columns of links from 1024 px up so the tab fits 1920×1080
- * without scrolling; a phone puts one merged section on top (the CV buttons, then the contacts),
- * then Open to work, in one column, and Tab follows what is seen.
+ * its icon. On desktop Open to work fills the left column and Find me online the right one: Email me
+ * and Message on LinkedIn first, then the CV buttons, then two columns of links from 1024 px up so the
+ * tab fits 1920×1080 without scrolling (4361). A phone puts one merged section on top (Email me and
+ * LinkedIn, the CV buttons, then the contacts), then Open to work, in one column, and Tab follows what
+ * is seen.
  */
 const NEW_LINKS = [
   ['whatsapp', 'WhatsApp', /^https:\/\/wa\.me\/\d{11}$/],
@@ -68,32 +69,45 @@ test.describe('Contact: Find me online', () => {
     expect(await page.locator('a[href^="sms:"]').count(), 'no sms: link').toBe(0);
   });
 
-  test('a long link detail is cut with an ellipsis; its full address stays in the href', async ({ page }) => {
+  test('a long link detail is cut at its end with an ellipsis on one line; its full address stays in the href', async ({ page }) => {
     await openContact(page);
     const resume = findMeOnline(page).locator('a[data-contact="resume"]');
-    const detail = (await resume.innerText()).split('\n').find((l) => l.includes('docs.google.com'))!;
-    expect(detail, 'the shown detail').toMatch(/…$/);
-    expect(detail.replace(/[⁠…]/g, '').length).toBeLessThan((await resume.getAttribute('href'))!.length);
+    const m = await resume.locator('[class*="contactDetail"]').evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        text: el.textContent ?? '',
+        cut: el.scrollWidth > el.clientWidth,
+        ellipsis: cs.textOverflow,
+        lines: Math.round(el.getBoundingClientRect().height / parseFloat(cs.lineHeight || '20')),
+      };
+    });
+    expect(m.text).toMatch(/^docs\.google\.com\/document\/d\//);
+    expect(m.ellipsis).toBe('ellipsis');
+    expect(m.cut, 'the shown detail is cut').toBe(true);
+    expect(m.lines).toBeLessThanOrEqual(1);
+    expect((await resume.getAttribute('href'))!).toContain(m.text);
   });
 
   for (const [w, h] of [
     [1920, 1080],
     [1280, 720],
   ] as const) {
-    test(`desktop ${w}×${h}: Open to work first, the CV and contact card under it, Find me online beside them`, async ({ page }) => {
+    test(`desktop ${w}×${h}: Open to work on the left, Find me online beside it with the CV buttons above the contacts`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await openContact(page);
-      expect(await headings(page)).toEqual(['Open to work', 'CV and contact card', 'Find me online']);
+      expect(await headings(page)).toEqual(['Open to work', 'Find me online']);
+      await expect(page.getByRole('region', { name: 'CV and contact card' })).toHaveCount(0);
       const box = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!;
       const open = await box('Open to work');
-      const files = await box('CV and contact card');
       const links = await box('Find me online');
-      expect(Math.abs(files.x - open.x), 'one column').toBeLessThan(1);
-      expect(files.y, 'the card under Open to work').toBeGreaterThan(open.y + open.height - 1);
+      // The CV buttons sit inside Find me online, above the first contact row.
+      const cv = (await findMeOnline(page).getByRole('link', { name: 'Download CV' }).boundingBox())!;
+      const firstContact = (await page.locator('a[data-contact]').first().boundingBox())!;
+      expect(cv.y + cv.height).toBeLessThanOrEqual(firstContact.y + 1);
       expect(links.x, 'Find me online on the right').toBeGreaterThan(open.x + open.width);
       expect(Math.abs(links.y - open.y), 'both columns start at the top').toBeLessThan(1);
       const screen = (await contactRegion(page).boundingBox())!;
-      for (const b of [open, files, links]) expect(b.x + b.width).toBeLessThanOrEqual(screen.x + screen.width + 1);
+      for (const b of [open, links]) expect(b.x + b.width).toBeLessThanOrEqual(screen.x + screen.width + 1);
     });
   }
 
@@ -112,13 +126,13 @@ test.describe('Contact: Find me online', () => {
     expect(privacy.x).toBeGreaterThanOrEqual(links.x - 1);
   });
 
-  test('phone: one merged section on top (CV buttons, then the contacts) in one column, then Open to work; Tab follows that order', { tag: '@mobile' }, async ({ page }) => {
+  test('phone: one merged section on top (Email me and LinkedIn, the CV buttons, then the contacts) in one column, then Open to work; Tab follows that order', { tag: '@mobile' }, async ({ page }) => {
     await openContact(page);
     expect(await headings(page)).toEqual(['Find me online', 'Open to work']);
     const names = await findMeOnline(page)
       .locator('a')
       .evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? a.getAttribute('data-contact') ?? a.textContent?.trim()));
-    expect(names.slice(0, 3)).toEqual(['Download CV', 'Save vCard', 'View full CV']);
+    expect(names.slice(0, 5)).toEqual(['Email me', 'Message on LinkedIn (opens in a new tab)', 'Download CV', 'Save vCard', 'View full CV']);
     const lefts = await page.locator('a[data-contact]').evaluateAll((as) => [...new Set(as.map((a) => Math.round(a.getBoundingClientRect().left)))]);
     expect(lefts, 'one column of contacts').toHaveLength(1);
     // Visual order = DOM order: each link sits below, or right of, the one before it.

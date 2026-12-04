@@ -1,5 +1,5 @@
 /**
- * Toasts: V, A, P, K and D confirm themselves with a short plate centred under the footer for a
+ * Toasts: V, A, P, K and D confirm themselves with a short plate centered under the footer for a
  * moment; a new one replaces it. It shows over a hidden interface too (the only feedback there)
  * without bringing it back, never takes focus or the pointer, never covers the call-to-action link or
  * a wheel node (also on the scrolling reflow layout, where it scrolls with the footer), is announced
@@ -108,7 +108,7 @@ async function compositedInStage(page: Page, cdp: CDPSession): Promise<string[]>
   return found;
 }
 
-/** WCAG contrast of two sRGB colours (0–255 channels). */
+/** WCAG contrast of two sRGB colors (0–255 channels). */
 function contrast(a: number[], b: number[]): number {
   const lum = ([r, g, bl]: number[]) => {
     const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -118,7 +118,7 @@ function contrast(a: number[], b: number[]): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** The plate's colour over black and over white (it is 96 % opaque), and its label's and cap's ink. */
+/** The plate's color over black and over white (it is 96 % opaque), and its label's and cap's ink. */
 const inks = (page: Page) =>
   plate(page).evaluate((el) => {
     const rgba = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
@@ -186,7 +186,7 @@ test.describe('toasts', () => {
     // The stage alone answers to [data-stage] (a strict locator), also while a toast shows.
     await expect(page.locator('[data-stage]')).toHaveCSS('visibility', 'hidden');
     expect(await page.evaluate(() => window.__site!.getState().uiHidden)).toBe(true);
-    // The same place as over the interface (centred, so only the width follows the text).
+    // The same place as over the interface (centered, so only the width follows the text).
     await freeze(page);
     const hidden = (await rect(page, '[data-toast]'))!;
     expect(Math.abs(hidden.top - shownAt.top)).toBeLessThan(0.5);
@@ -226,7 +226,7 @@ test.describe('toasts', () => {
     { width: 1920, height: 1080 },
     { width: 1280, height: 720 },
   ]) {
-    test(`never covers the call-to-action link or a wheel node, centred under the footer (${size.width}×${size.height})`, async ({ page }) => {
+    test(`never covers the call-to-action link or a wheel node, centered under the footer (${size.width}×${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
       await openApp(page);
       await settle(page);

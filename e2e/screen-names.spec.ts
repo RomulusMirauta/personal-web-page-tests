@@ -38,7 +38,12 @@ async function mainNames(page: Page): Promise<AxRow[]> {
 
 /** Words in capitals that the DOM spells otherwise: capitals added by CSS (acronyms are written in capitals). */
 async function shouted(page: Page, rows: AxRow[]): Promise<string[]> {
-  const text = await page.evaluate(() => document.querySelector('main')!.textContent ?? '');
+  // The DOM's own spelling: the text and the names authored in attributes (aria-label: Profile's skill tiles are
+  // buttons named "<skill>, <category>, <level>" whose titles carry acronyms such as E2E or SQL).
+  const text = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    return [main.textContent ?? '', ...[...main.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label'))].join(' ');
+  });
   return rows.flatMap((r) => (r.name.match(/\b[A-Z][A-Z0-9]{2,}\b/g) ?? []).filter((w) => !text.includes(w)).map((w) => `${r.role} "${r.name}": ${w}`));
 }
 

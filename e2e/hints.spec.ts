@@ -24,8 +24,8 @@ async function open(page: Page, flags: Record<string, string>): Promise<void> {
   await page.evaluate(() => window.__wheel!.manual(true));
 }
 
-/** The ring centre on screen: over the wheel, on no category. */
-function ringCentre(page: Page): Promise<{ x: number; y: number }> {
+/** The ring center on screen: over the wheel, on no category. */
+function ringCenter(page: Page): Promise<{ x: number; y: number }> {
   return page.evaluate(() => {
     const g = window.__wheel!.geometry();
     const m = (document.querySelector('svg[data-active]') as SVGSVGElement).getScreenCTM()!;
@@ -67,7 +67,7 @@ test.describe('the explore hint on the Skills hub', () => {
     await page.mouse.move(vp.width - 40, 60);
     await step(page, 100);
     await expect(page.locator(HOVER)).toBeVisible();
-    const c = await ringCentre(page);
+    const c = await ringCenter(page);
     await page.mouse.move(c.x, c.y);
     await expect(page.locator(HOVER)).toBeHidden();
     await step(page, 300);

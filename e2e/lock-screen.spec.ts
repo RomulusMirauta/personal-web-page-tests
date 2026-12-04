@@ -177,21 +177,22 @@ test.describe('Lock screen', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test('Display options → Lock screen (after Hide interface) from another tab; clicks move it on and never reach the app', async ({ page }) => {
+  test('Display options → Lock screen (after Controls, before Hide interface) from another tab; clicks move it on and never reach the app', async ({ page }) => {
     await openReal(page, () => dispatch(page, { t: 'tab/set', screen: 'experience' }));
     await menuTrigger(page).click();
     const names = await page
       .getByRole('list', { name: 'Display options' })
       .locator(':scope > li')
       .evaluateAll((lis) => lis.map((li) => li.querySelector(':scope > * > span')?.textContent ?? ''));
-    expect(names.indexOf('Lock screen'), 'right after Hide interface').toBe(names.indexOf('Hide interface') + 1);
+    expect(names.indexOf('Lock screen'), 'right after Controls').toBe(names.indexOf('Controls') + 1);
+    expect(names.indexOf('Hide interface'), 'Hide interface right after it').toBe(names.indexOf('Lock screen') + 1);
     const row = page.getByRole('button', { name: 'Lock screen' });
     await expect(row).toHaveAttribute('aria-keyshortcuts', 'Z');
     await row.click();
     await expect(dialog(page)).toBeVisible();
     expect(await appState(page)).toMatchObject({ screen: 'skills', intro: true });
     const behind = await where(page);
-    // Clicks land on the overlay: over the wheel's centre, then over the header's next-tab arrow.
+    // Clicks land on the overlay: over the wheel's center, then over the header's next-tab arrow.
     const vp = page.viewportSize()!;
     await advance(page, 'login', () => page.mouse.click(vp.width / 2, vp.height / 2));
     expect(await where(page)).toEqual(behind);
@@ -247,11 +248,11 @@ test.describe('Lock screen on a phone', () => {
     await expect(dialog(page)).toContainText('Tap to unlock');
     const behind = await where(page);
     const vp = page.viewportSize()!;
-    const centre = { x: vp.width / 2, y: vp.height / 2 };
-    await advance(page, 'login', () => page.touchscreen.tap(centre.x, centre.y));
+    const center = { x: vp.width / 2, y: vp.height / 2 };
+    await advance(page, 'login', () => page.touchscreen.tap(center.x, center.y));
     await expect(dialog(page)).toContainText('Tap to log in');
     expect(await where(page)).toEqual(behind);
-    await advance(page, 'unlock', () => page.touchscreen.tap(centre.x, centre.y));
+    await advance(page, 'unlock', () => page.touchscreen.tap(center.x, center.y));
     await unlocked(page);
     expect(await appState(page)).toMatchObject({ screen: 'skills', wheel: 'hard', mode: { kind: 'idle' }, intro: false });
     await expectHashSettles(page, '');

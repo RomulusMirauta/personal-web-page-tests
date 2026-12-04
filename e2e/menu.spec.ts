@@ -41,20 +41,20 @@ async function watchClosing(page: Page): Promise<() => Promise<boolean>> {
     });
 }
 
-/** Hover-open the menu, coming from the header on the left as a visitor would; returns the trigger centre. */
+/** Hover-open the menu, coming from the header on the left as a visitor would; returns the trigger center. */
 async function hoverOpen(page: Page): Promise<{ x: number; y: number }> {
   const box = (await trigger(page).boundingBox())!;
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(5, page.viewportSize()!.height / 2);
   await expect.poll(() => expanded(page)).toBe(false);
-  await page.mouse.move(centre.x - 200, centre.y);
-  await page.mouse.move(centre.x, centre.y, { steps: 8 });
+  await page.mouse.move(center.x - 200, center.y);
+  await page.mouse.move(center.x, center.y, { steps: 8 });
   await expect.poll(() => expanded(page)).toBe(true);
   // The rows have arrived (they fade and slide in one after another).
   await expect
     .poll(() => plate(page).locator('li').evaluateAll((lis) => lis.every((li) => getComputedStyle(li).transform === 'none' && getComputedStyle(li).opacity === '1')))
     .toBe(true);
-  return centre;
+  return center;
 }
 
 /** Hover-open the menu, then go straight from the trigger to a row and click it. */
@@ -111,12 +111,31 @@ test.describe('Display options menu', () => {
         const label = (await rows.nth(i).locator(':scope > * > span').first().boundingBox())!;
         const to = { x: label.x + label.width / 2, y: label.y + label.height / 2 };
         const closed = await watchClosing(page);
-        // A straight 12-step path from the trigger centre to the row's label.
+        // A straight 12-step path from the trigger center to the row's label.
         for (let k = 1; k <= 12; k++) await page.mouse.move(from.x + ((to.x - from.x) * k) / 12, from.y + ((to.y - from.y) * k) / 12);
         expect(await closed(), `${name}: the menu stayed open all the way`).toBe(false);
         if (await rows.nth(i).locator(':scope > a').count()) {
           // A link (the list view of /cv/): the click would land on it.
           expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.textContent ?? '', to)).toContain(name);
+          continue;
+        }
+        if (name === 'Accessibility') {
+          // Opens its fly-out to the left of the plate (no setting changes); Esc closes the menu.
+          const before = await settings(page);
+          await page.mouse.click(to.x, to.y);
+          await expect(page.locator('[data-flyout][data-fly-open]')).toHaveCount(1);
+          await expect(rows.nth(i).locator(':scope > button')).toHaveAttribute('aria-expanded', 'true');
+          expect(await settings(page)).toEqual(before);
+          await page.keyboard.press('Escape');
+          await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+          continue;
+        }
+        if (name === 'Reset settings') {
+          // An action: with every setting at its default it changes nothing, and the menu stays open.
+          const before = await settings(page);
+          await page.mouse.click(to.x, to.y);
+          await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
+          expect(await settings(page)).toEqual(before);
           continue;
         }
         if (name === 'Controls') {
@@ -173,7 +192,8 @@ test.describe('Display options menu', () => {
       ['down past the plate', 6],
     ] as const) {
       const c = await hoverOpen(page);
-      const p = (await plate(page).boundingBox())!;
+      // The plate as drawn: the list's card, its padding included (the pointer over it is over the menu).
+      const p = (await plate(page).locator('xpath=..').boundingBox())!;
       const to = {
         up: { x: c.x, y: box.y - 4 },
         right: { x: box.x + box.width + 4, y: c.y },
@@ -200,7 +220,7 @@ test.describe('Display options menu', () => {
         const c = await hoverOpen(page);
         const p = (await plate(page).boundingBox())!;
         const closed = await watchClosing(page);
-        // 45° down-left from the trigger centre, on into the plate.
+        // 45° down-left from the trigger center, on into the plate.
         const len = Math.max(p.y - c.y + 20, 40);
         await page.mouse.move(c.x - len, c.y + len, { steps: Math.max(1, Math.round((len * Math.SQRT2) / px)) });
         expect(await closed(), `${px} px per move: the menu stayed open all the way`).toBe(false);
@@ -224,7 +244,7 @@ test.describe('Display options menu', () => {
       await trigger(page).focus();
       await page.keyboard.press('ArrowDown');
       await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-      await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+      await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
       const closed = await watchClosing(page);
       await page.mouse.move(450, 700, { steps: 4 });
       expect(await closed(), 'the mouse moving far from the menu left it open').toBe(false);
@@ -249,7 +269,7 @@ test.describe('Display options menu', () => {
     await expectMode(page, 'idle');
     await page.keyboard.press('ArrowDown');
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+    await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
     expect((await appState(page)).mode.kind, '↓ on the trigger never steps the wheel').toBe('idle');
     await page.keyboard.press('Escape');
     await expect(trigger(page)).toBeFocused();
@@ -257,7 +277,7 @@ test.describe('Display options menu', () => {
 
     await page.keyboard.press('Enter');
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+    await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
   });
 
   // Each screen starts right below the menu's plate: a menu left open while Tab walks on would hide
@@ -281,7 +301,7 @@ test.describe('Display options menu', () => {
         await expect(trigger(page)).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(trigger(page), `${screen}: Enter opens it`).toHaveAttribute('aria-expanded', 'true');
-        await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+        await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
         const enabled = await plate(page).locator(':scope > li > button:not(:disabled), :scope > li > a[href]').count();
         let rows = 1;
         for (; rows < 20; rows++) {
@@ -307,7 +327,7 @@ test.describe('Display options menu', () => {
     await settle(page);
     await trigger(page).focus();
     await page.keyboard.press('Enter');
-    await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+    await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
     await page.keyboard.press('Shift+Tab');
     await expect(trigger(page)).toBeFocused();
     await expect(trigger(page), 'the trigger is part of the menu').toHaveAttribute('aria-expanded', 'true');
@@ -340,7 +360,7 @@ test.describe('Display options menu', () => {
     await page.mouse.move(5, 540);
     await page.keyboard.press('m');
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+    await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
     const enabled = await plate(page).locator(':scope > li > button:not(:disabled), :scope > li > a[href]').count();
     let rows = 1;
     for (; rows < 20; rows++) {
@@ -358,7 +378,7 @@ test.describe('Display options menu', () => {
 
     // Shift+Tab: from the first row onto the trigger (still open), then out of the menu (closed).
     await page.keyboard.press('m');
-    await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+    await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
     await page.keyboard.press('Shift+Tab');
     await expect(trigger(page)).toBeFocused();
     await expect(trigger(page), 'the trigger is part of the menu').toHaveAttribute('aria-expanded', 'true');
@@ -435,7 +455,7 @@ test.describe('Display options menu', () => {
       await expect(trigger(page)).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-      await expect.poll(async () => (await focused(page)).text).toMatch(/^light theme/i);
+      await expect.poll(async () => (await focused(page)).text).toMatch(/^accessibility/i);
     });
   }
 
@@ -465,8 +485,8 @@ test.describe('Display options menu', () => {
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(trigger(page)).toBeFocused();
     const before = await settings(page);
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    // Accessibility, Light theme, Smooth edges.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
     await expect.poll(async () => (await focused(page)).text).toMatch(/^smooth edges/i);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await settings(page)).antialias).toBe(!before.antialias);
@@ -522,8 +542,8 @@ test.describe('Display options menu on a phone', () => {
   });
 });
 
-test.describe('Display options menu: four groups (4356)', () => {
-  test('the rows come in four groups, each after a thin rule: display, interface, sound, the CV and Controls', async ({ page }) => {
+test.describe('Display options menu: five groups (app 4359)', () => {
+  test('the rows come in five groups, each after a rule: Accessibility, display, city, sound with the CV and Controls, the actions', async ({ page }) => {
     await openApp(page);
     await settle(page);
     await trigger(page).click();
@@ -542,11 +562,14 @@ test.describe('Display options menu: four groups (4356)', () => {
       if (r.rule || groups.length === 0) groups.push([]);
       groups[groups.length - 1].push(r.name);
     }
+    // App 4359: Accessibility (its fly-out) first, the display switches, the city, sound with the CV and Controls,
+    // then the actions under a heavier rule.
     expect(groups).toEqual([
-      ['Light theme', 'Smooth edges', 'Show city', 'Pause city', 'Screen saver'],
-      ['Hints', 'Keys', 'Hide interface', 'Lock screen'],
-      ['Sound'],
-      ['View full CV', 'Controls'],
+      ['Accessibility'],
+      ['Light theme', 'Smooth edges', 'Hints', 'Keys'],
+      ['Show city', 'Pause city', 'Screen saver'],
+      ['Sound', 'View full CV', 'Controls'],
+      ['Lock screen', 'Hide interface', 'Reset settings'],
     ]);
   });
 });

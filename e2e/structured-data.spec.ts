@@ -38,19 +38,20 @@ test.describe('structured data', { tag: '@all-devices' }, () => {
     for (const c of credentials) {
       expect(c['@type']).toBe('EducationalOccupationalCredential');
       expect(String(c.name).length).toBeGreaterThan(2);
-      expect((c.recognizedBy as Json)?.name, `${c.name}: recognised by a school`).toBeTruthy();
+      expect((c.recognizedBy as Json)?.name, `${c.name}: recognized by a school`).toBeTruthy();
     }
     // A credential is never a certification the owner does not hold.
     expect(credentials.map((c) => String(c.name)).join(' | ')).not.toMatch(/ISTQB/);
   });
 
-  test('/: seeks names the roles, the work types, the remote regions and on-site / hybrid from Iași', async ({ request }) => {
+  test('/: seeks names the roles (Also open to included), the contract types, the remote regions and on-site / hybrid from Iași', async ({ request }) => {
     const person = (await profile(request, '/')).mainEntity as Json;
     const seeks = person.seeks as Json;
     expect(seeks['@type']).toBe('Demand');
     expect(seeks.name).toMatch(/Senior QA Automation Engineer/);
     expect(seeks.name).toMatch(/\bSDET\b/);
-    expect(String(seeks.disambiguatingDescription)).toMatch(/B2B\/contract, full-time, part-time · remote, hybrid, on-site/i);
+    expect(seeks.name, 'Also open to').toContain('Full-Stack Developer (Node.js + React)');
+    expect(String(seeks.disambiguatingDescription)).toContain('B2B contracts (PFA / SRL) or employment contracts (CIM)');
     const regions = seeks.areaServed as string[];
     expect(regions[0]).toBe('Worldwide');
     expect(regions.length).toBeGreaterThan(5);

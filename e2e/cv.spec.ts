@@ -6,7 +6,7 @@ import { expect, test } from './support/test';
 /**
  * /cv/ (the list view of the same content) on screen: readable in both themes, section links for a
  * page many screens long, and the list view as a two-way switch (L / Esc / the back links return to
- * the screen the visitor came from). Print and no-JS behaviour live in cv-print.spec and cv-nojs.spec.
+ * the screen the visitor came from). Print and no-JS behavior live in cv-print.spec and cv-nojs.spec.
  */
 
 async function useTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
@@ -46,7 +46,7 @@ const backLink = (page: Page) => page.getByRole('link', { name: /^back to the ap
 
 test.describe('/cv/ on screen', { tag: '@a11y' }, () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`${theme} theme: no axe colour-contrast findings, every level label at least 4.5:1`, async ({ page }) => {
+    test(`${theme} theme: no axe color-contrast findings, every level label at least 4.5:1`, async ({ page }) => {
       await useTheme(page, theme);
       await page.goto('/cv/');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

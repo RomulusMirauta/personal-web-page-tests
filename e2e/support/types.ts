@@ -72,6 +72,8 @@ export interface AppState {
   /** The lock screen's step while it shows; null otherwise (the first intro has none). */
   lock: LockStep | null;
   controls: boolean;
+  /** The Profile wheel's selected skill tile, if any. */
+  profileTile?: string | null;
   nav: Record<WheelId, NavCategory[]>;
 }
 

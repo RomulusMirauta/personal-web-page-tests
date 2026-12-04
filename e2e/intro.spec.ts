@@ -145,7 +145,7 @@ function checkPace(b: Beats, device: 'desktop' | 'phone'): void {
   }
 }
 
-/** The emblem is the player card's square: no rounding, square, a conic ring of four colours, initials. */
+/** The emblem is the player card's square: no rounding, square, a conic ring of four colors, initials. */
 async function checkEmblem(page: Page): Promise<{ w: number; h: number }> {
   const emblem = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>('[data-intro-emblem]')!;
@@ -164,8 +164,8 @@ async function checkEmblem(page: Page): Promise<{ w: number; h: number }> {
   expect(emblem.radius, 'square corners').toBe('0px');
   expect(emblem.w, 'a square').toBeCloseTo(emblem.h, 0);
   expect(emblem.background).toMatch(/^conic-gradient/);
-  const colours = emblem.ring.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi) ?? [];
-  expect(new Set(colours).size, `the ring's colours: ${emblem.ring}`).toBe(4);
+  const colors = emblem.ring.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi) ?? [];
+  expect(new Set(colors).size, `the ring's colors: ${emblem.ring}`).toBe(4);
   return emblem;
 }
 
@@ -180,7 +180,7 @@ test.describe('login intro', () => {
     checkPace(checkOrder(await playThrough(page)), 'desktop');
   });
 
-  test('a square emblem; the hint line sits centred right under the box, its final text for screen readers', { tag: '@a11y' }, async ({ page }) => {
+  test('a square emblem; the hint line sits centered right under the box, its final text for screen readers', { tag: '@a11y' }, async ({ page }) => {
     await page.goto(appPath({ intro: null }));
     await page.waitForFunction(() => Boolean(window.__site));
     await checkEmblem(page);
@@ -198,7 +198,7 @@ test.describe('login intro', () => {
         label: getComputedStyle(label).textTransform,
         gapAbove: r.top - box.bottom,
         welcomeBelow: welcome.top - r.bottom,
-        centred: Math.abs(r.left + r.width / 2 - (box.left + box.width / 2)),
+        centered: Math.abs(r.left + r.width / 2 - (box.left + box.width / 2)),
       };
     });
     expect(style.italic).toBe('normal');
@@ -206,7 +206,7 @@ test.describe('login intro', () => {
     expect(style.gapAbove, 'right under the box').toBeGreaterThan(4);
     expect(style.gapAbove).toBeLessThan(20);
     expect(style.welcomeBelow, 'Welcome right under the hint').toBeLessThan(30);
-    expect(style.centred, 'centred under the box').toBeLessThan(2);
+    expect(style.centered, 'centered under the box').toBeLessThan(2);
     // Screen readers get the final text, whatever the decoding shows at the moment.
     await expect(page.getByRole('dialog')).toContainText(/hint\b.*\S/i);
     await expect(page.getByRole('dialog')).toHaveAccessibleName(/\bapp\b/i);

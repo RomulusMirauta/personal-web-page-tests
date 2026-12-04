@@ -11,15 +11,15 @@ import type { Page } from '@playwright/test';
  */
 type Pt = { x: number; y: number };
 
-/** Viewport centre of a node, from its rendered face. */
-async function nodeCentre(page: Page, id: string): Promise<Pt> {
+/** Viewport center of a node, from its rendered face. */
+async function nodeCenter(page: Page, id: string): Promise<Pt> {
   return page.evaluate((id) => {
     const face = document.querySelector(`[data-el="node"][data-node-id="${id}"] circle[class*="face"]`)!.getBoundingClientRect();
     return { x: face.x + face.width / 2, y: face.y + face.height / 2 };
   }, id);
 }
 
-async function ringCentre(page: Page): Promise<Pt> {
+async function ringCenter(page: Page): Promise<Pt> {
   return page.evaluate(() => {
     const c = window.__wheel!.geometry().center;
     const m = (document.querySelector('svg[data-active]') as SVGSVGElement).getScreenCTM()!;
@@ -52,7 +52,7 @@ test.describe('hub aim', () => {
     const problems: string[] = [];
     let clicks = 0;
     for (const n of nodes) {
-      const spot = await nodeCentre(page, n.node);
+      const spot = await nodeCenter(page, n.node);
       // One quick reach from the bottom-right corner onto the node's resting spot, then the relayout settles.
       await page.mouse.move(vp.width - 20, vp.height - 20);
       await settle(page);
@@ -82,8 +82,8 @@ test.describe('hub aim', () => {
     await settle(page);
     const nav = await page.evaluate(() => window.__site!.getState().nav.hard.map((c) => ({ cat: c.id, node: c.nodes.find((n) => n.id !== c.defaultNode)?.id ?? c.nodes[0].id })));
     for (const { cat, node } of nav) {
-      const spot = await nodeCentre(page, node);
-      const c = await ringCentre(page);
+      const spot = await nodeCenter(page, node);
+      const c = await ringCenter(page);
       await page.mouse.move(c.x, c.y);
       await settle(page);
       await page.mouse.move(spot.x, spot.y, { steps: 6 });
@@ -91,7 +91,7 @@ test.describe('hub aim', () => {
       await settle(page);
       expect(await aimed(page), `${node}: the aim`).toEqual([node]);
       // The relayout may have moved the node: click where it is drawn now.
-      const now = await nodeCentre(page, node);
+      const now = await nodeCenter(page, node);
       await page.mouse.click(now.x, now.y);
       await expectMode(page, 'detail', cat);
       expect((await opened(page))!.node).toBe(node);
@@ -104,8 +104,8 @@ test.describe('hub aim', () => {
     await openApp(page);
     await settle(page);
     const [first] = await page.evaluate(() => window.__site!.getState().nav.hard.map((c) => ({ cat: c.id, node: c.nodes.find((n) => n.id !== c.defaultNode)?.id ?? c.nodes[0].id })));
-    const spot = await nodeCentre(page, first.node);
-    const c = await ringCentre(page);
+    const spot = await nodeCenter(page, first.node);
+    const c = await ringCenter(page);
     await page.mouse.move(c.x, c.y);
     await settle(page);
     await page.mouse.move(spot.x, spot.y, { steps: 6 });
@@ -119,7 +119,7 @@ test.describe('hub aim', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => window.__site!.getState().uiHidden)).toBe(false);
     await settle(page);
-    const back = await nodeCentre(page, first.node);
+    const back = await nodeCenter(page, first.node);
     await page.mouse.move(c.x, c.y);
     await settle(page);
     await page.mouse.move(back.x, back.y, { steps: 6 });

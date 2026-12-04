@@ -5,9 +5,8 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 
 /**
  * The Experience screen: employer links are 24 CSS px targets on laptop viewports without changing
- * the look; summaries are plain, selectable text, and a cut one has a "More"/"Less" button whose
- * label sits on the summary's last line, in one place for the whole screen, at its column's right
- * edge; the "In numbers" values stay whole at high browser zoom; app re-renders do not rebuild the
+ * the look; summaries are plain, selectable text, and every job has its own "More"/"Less" button at
+ * the right end of its dates line; the "In numbers" values stay whole at high browser zoom; app re-renders do not rebuild the
  * screen's size observers; an employer chip of the skill detail view brings that employer into view.
  */
 const REGION = 'section[aria-label="Experience"]';
@@ -41,81 +40,34 @@ async function pageWith(browser: Browser, options: BrowserContextOptions): Promi
 }
 
 interface Toggle {
-  kind: string;
   label: string;
-  /** Beside the summary's last visible line (else under the summary). */
-  beside: boolean;
-  /** Label baseline minus the last visible line's baseline, CSS px (beside only). */
-  baseline: number | null;
+  /** Its middle lies on the entry's dates line. */
+  onDates: boolean;
   height: number;
-  /** From the button's right edge to its column's (the entry's) right edge, CSS px. */
+  /** From the button's right edge to its entry's right edge, CSS px. */
   rightGap: number;
-  /** A shown word of the summary is wider than the summary (it would spill out or be broken). */
-  cutWord: boolean;
 }
 
-/** Every summary's "More"/"Less" button on the screen and where it sits. */
+/** Every entry's "More"/"Less" button (app 4357: one per entry, at the right end of its dates line). */
 async function toggles(page: Page): Promise<Toggle[]> {
   return page.evaluate((root) => {
-    // A font's rendered descent: a text box's bottom minus the bottom of a zero-height inline-block,
-    // which sits on the baseline. Layout rounds the font's metrics, so a fixed share of the font
-    // size would be off by up to half a pixel.
-    const descent = (el: Element) => {
-      const cs = getComputedStyle(el);
-      const copy = document.createElement('span');
-      copy.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;line-height:normal';
-      Object.assign(copy.style, { fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle });
-      const text = document.createTextNode('Mg');
-      const mark = document.createElement('i');
-      mark.style.cssText = 'display:inline-block;width:0;height:0';
-      copy.append(text, mark);
-      el.closest('li')!.append(copy);
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const d = range.getBoundingClientRect().bottom - mark.getBoundingClientRect().bottom;
-      copy.remove();
-      return d;
-    };
     return [...document.querySelectorAll<HTMLElement>(`${root} li[data-kind]`)].flatMap((li) => {
-      const p = li.querySelector<HTMLElement>('p[id]');
       const button = li.querySelector('button[aria-controls]');
-      if (!p || !button) return [];
-      const box = p.getBoundingClientRect();
-      const text = document.createRange();
-      text.selectNodeContents(p);
-      const last = [...text.getClientRects()].filter((r) => r.top < box.bottom - 1).at(-1)!;
-      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-      let label = walker.nextNode();
-      while (label && !label.textContent!.trim()) label = walker.nextNode();
-      const labelRange = document.createRange();
-      labelRange.selectNodeContents(label!);
+      const dates = li.querySelector('p');
+      if (!button || !dates) return [];
       const b = button.getBoundingClientRect();
-      const beside = b.top < box.bottom - 1;
-      // Without the break-word safety net, a shown word wider than the summary would spill out of
-      // its line (lines past the cut are hidden, so their words do not count).
-      p.style.overflowWrap = 'normal';
-      const cutWord = [...text.getClientRects()].some((r) => r.top < box.bottom - 1 && r.right > box.right + 1);
-      p.style.overflowWrap = '';
-      return [
-        {
-          kind: li.dataset.kind!,
-          label: label!.textContent!.trim(),
-          beside,
-          baseline: beside ? labelRange.getBoundingClientRect().bottom - descent(label!.parentElement!) - (last.bottom - descent(p)) : null,
-          height: b.height,
-          rightGap: li.getBoundingClientRect().right - b.right,
-          cutWord,
-        },
-      ];
+      const d = dates.getBoundingClientRect();
+      const mid = (b.top + b.bottom) / 2;
+      return [{ label: button.getAttribute('aria-label') ?? button.textContent!.trim(), onDates: mid >= d.top - 1 && mid <= d.bottom + 1, height: b.height, rightGap: li.getBoundingClientRect().right - b.right }];
     });
   }, REGION);
 }
 
 async function expandAll(page: Page): Promise<void> {
   await page.evaluate((root) => {
-    for (const b of document.querySelectorAll<HTMLButtonElement>(`${root} button[aria-controls][aria-expanded="false"]`)) b.click();
+    for (const b of document.querySelectorAll<HTMLButtonElement>(`${root} li[data-kind] button[aria-controls][aria-expanded="false"]`)) b.click();
   }, REGION);
-  await expect(page.locator(`${REGION} button[aria-controls][aria-expanded="false"]`)).toHaveCount(0);
+  await expect(page.locator(`${REGION} li[data-kind] button[aria-controls][aria-expanded="false"]`)).toHaveCount(0);
 }
 
 for (const [w, h] of [
@@ -164,27 +116,27 @@ for (const [w, h] of [
   });
 }
 
-test('summary text is selectable and a cut summary has a More/Less control', async ({ browser }) => {
-  const page = await pageWith(browser, { viewport: { width: 1920, height: 1080 }, permissions: ['clipboard-read', 'clipboard-write'] });
+// At 853×430 (one Work column at a large text floor) the summaries are cut.
+test('summary text is selectable, and every entry has its own More/Less control', async ({ browser }) => {
+  const page = await pageWith(browser, { viewport: { width: 853, height: 430 }, permissions: ['clipboard-read', 'clipboard-write'] });
   await openExperience(page);
   const region = page.locator(REGION);
 
-  // A "More" button follows exactly the summaries whose visible lines hide text.
+  // Every entry has a More button, which controls the entry's text (summary and highlights).
   const facts = await page.evaluate((root) => {
-    return [...document.querySelectorAll(`${root} li[data-kind] p[id]`)].map((p) => {
-      const next = p.nextElementSibling;
-      return {
-        cut: p.scrollHeight > p.clientHeight + 1,
-        more: next?.tagName === 'BUTTON' && next.getAttribute('aria-controls') === p.id,
-      };
+    return [...document.querySelectorAll(`${root} li[data-kind]`)].map((li) => {
+      const toggle = li.querySelector('button[aria-controls]');
+      const body = toggle && document.getElementById(toggle.getAttribute('aria-controls')!);
+      const p = li.querySelector('p[data-part]') as HTMLElement;
+      return { more: toggle?.getAttribute('aria-label') === 'More', controls: !!body && body.contains(p), cut: p.scrollHeight > p.clientHeight + 1 };
     });
   }, REGION);
   expect(facts.length).toBeGreaterThan(0);
-  for (const f of facts) expect(f.more).toBe(f.cut);
-  test.skip(!facts.some((f) => f.cut), 'no summary is cut at this size');
+  for (const f of facts) expect(f).toMatchObject({ more: true, controls: true });
+  expect(facts.some((f) => f.cut)).toBe(true);
 
   // A drag across a summary selects its text and leaves the entry as it was.
-  const summary = region.locator('li[data-kind] p[id]').first();
+  const summary = region.locator('li[data-kind] p[data-part]').first();
   const box = (await summary.boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + box.height / 4);
   await page.mouse.down();
@@ -197,18 +149,20 @@ test('summary text is selectable and a cut summary has a More/Less control', asy
   // Ctrl+C copies it (and is not taken for the single-key C shortcut).
   const city = await page.evaluate(() => window.__site!.getState().cityShown);
   await page.keyboard.press('Control+C');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(selected);
+  // The clipboard API needs a secure context (https or localhost): a build on a network address skips the read-back.
+  if (await page.evaluate(() => window.isSecureContext)) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(selected);
   expect(await page.evaluate(() => window.__site!.getState().cityShown)).toBe(city);
 
-  // "More" shows the whole summary; "Less" cuts it again.
-  const id = (await region.getByRole('button', { name: 'More', exact: true }).first().getAttribute('aria-controls'))!;
-  const text = page.locator(`p[id="${id}"]`);
-  const toggle = page.locator(`button[aria-controls="${id}"]`);
+  // "More" opens the whole entry; "Less" cuts it again.
+  const entry = region.locator('li[data-kind]').first();
+  const text = entry.locator('p[data-part]');
+  const toggle = entry.locator('button[aria-controls]').first();
   await expect(toggle).toHaveAccessibleName('More');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await expect(toggle).toHaveAccessibleName('Less');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(entry).toHaveAttribute('data-open', '');
   await expect.poll(() => text.evaluate((p) => p.scrollHeight <= p.clientHeight + 1)).toBe(true);
   await toggle.press('Enter');
   await expect(toggle).toHaveAccessibleName('More');
@@ -217,54 +171,31 @@ test('summary text is selectable and a cut summary has a More/Less control', asy
   await page.context().close();
 });
 
-// The label shares the summary's last line: the same baseline, also on touch screens, where the
-// button is a 24 CSS px target.
-for (const [name, options] of [
-  ['1920×1080', { viewport: { width: 1920, height: 1080 } }],
-  ['1366×768', { viewport: { width: 1366, height: 768 } }],
-  ['a 915×412 touch screen', { viewport: { width: 915, height: 412 }, ...TOUCH }],
-] as const) {
-  test(`the More/Less label sits on the summary's last line at ${name}`, async ({ browser }) => {
-    const page = await pageWith(browser, options);
-    await openExperience(page);
-    const coarse = await page.evaluate(() => document.documentElement.dataset.pointer === 'coarse');
-    expect(coarse).toBe('hasTouch' in options);
-    // The content decides which summaries are cut: a size where none is has nothing to check.
-    test.skip((await toggles(page)).length === 0, 'no summary is cut at this size');
-    for (const state of ['collapsed', 'expanded'] as const) {
-      if (state === 'expanded') await expandAll(page);
-      for (const t of (await toggles(page)).filter((x) => x.beside)) {
-        expect(Math.abs(t.baseline!), `${t.kind} "${t.label}" (${state}): label baseline − line baseline = ${t.baseline!.toFixed(2)} px`).toBeLessThanOrEqual(0.5);
-        if (coarse) expect(t.height, `${t.kind} "${t.label}" (${state}) height`).toBeGreaterThanOrEqual(TARGET_PX);
-      }
-    }
-    await page.context().close();
-  });
-}
-
-// "More" sits in one place for the whole screen (beside the last line everywhere, or under the
-// summary everywhere), at its column's right edge, and the summary keeps whole words.
+// Every entry's More / Less sits at the right end of its dates line, collapsed and expanded, at every
+// size, high browser zoom too; on touch screens it is a 24 CSS px target.
 for (const [name, options] of [
   ['1920×1080', { viewport: { width: 1920, height: 1080 } }],
   ['1366×768', { viewport: { width: 1366, height: 768 } }],
   ['1024×768', { viewport: { width: 1024, height: 768 } }],
-  ['a 915×412 touch screen', { viewport: { width: 915, height: 412 }, ...TOUCH }],
+  ['853×430', { viewport: { width: 853, height: 430 } }],
   ['640×360 (a laptop at 200 % zoom)', { viewport: { width: 640, height: 360 } }],
+  ['a 915×412 touch screen', { viewport: { width: 915, height: 412 }, ...TOUCH }],
 ] as const) {
-  test(`every More sits in one place, at the column's right edge, at ${name}`, async ({ browser }) => {
+  test(`every entry's More/Less sits at the right end of its dates line at ${name}`, async ({ browser }) => {
     const page = await pageWith(browser, options);
     await openExperience(page);
-    const collapsed = await toggles(page);
-    test.skip(collapsed.length === 0, 'no summary is cut at this size');
-    expect(new Set(collapsed.map((t) => t.beside)).size, `one place for all: ${collapsed.map((t) => `${t.kind} ${t.beside ? 'beside' : 'under'}`).join(', ')}`).toBe(1);
-    for (const t of collapsed) {
-      expect(Math.abs(t.rightGap), `${t.kind} "${t.label}" right edge`).toBeLessThanOrEqual(0.5);
-      expect(t.cutWord, `${t.kind} summary keeps whole words`).toBe(false);
-    }
-    await expandAll(page);
-    for (const t of await toggles(page)) {
-      expect(Math.abs(t.rightGap), `${t.kind} "${t.label}" right edge (expanded)`).toBeLessThanOrEqual(0.5);
-      expect(t.cutWord, `${t.kind} summary keeps whole words (expanded)`).toBe(false);
+    const coarse = await page.evaluate(() => document.documentElement.dataset.pointer === 'coarse');
+    expect(coarse).toBe('hasTouch' in options);
+    for (const state of ['collapsed', 'expanded'] as const) {
+      if (state === 'expanded') await expandAll(page);
+      const all = await toggles(page);
+      expect(all.length, state).toBeGreaterThan(0);
+      for (const t of all) {
+        expect(t.label, state).toBe(state === 'collapsed' ? 'More' : 'Less');
+        expect(t.onDates, `${t.label} (${state}) on the dates line`).toBe(true);
+        expect(Math.abs(t.rightGap), `${t.label} (${state}) right edge`).toBeLessThanOrEqual(0.5);
+        if (coarse) expect(t.height, `${t.label} (${state}) height`).toBeGreaterThanOrEqual(TARGET_PX);
+      }
     }
     await page.context().close();
   });
@@ -343,13 +274,14 @@ function entryInView(page: Page, id: string) {
 
 /** Small viewports show a few of the detail panel's links and a "+N" button: show them all. */
 async function allPanelLinks(page: Page): Promise<void> {
-  for (const more of await page.locator('[data-detail-panel]').getByRole('button', { name: /^Show \d+ more$/ }).all()) await more.click();
+  for (const more of await page.locator('[data-detail-panel]').getByRole('button', { name: /^\+\d+, show \d+ more$/ }).all()) await more.click();
 }
 
 for (const [w, h] of [
-  // Sizes where the work timeline scrolls.
-  [1366, 768],
-  [1280, 720],
+  // Sizes where the Work timeline scrolls (one column). Since app 4357 the collapsed jobs are cut to fit, so at
+  // laptop sizes the two columns fit and nothing scrolls.
+  [853, 430],
+  [640, 360],
 ] as const) {
   test(`an employer chip of a skill brings that employer into view at ${w}×${h}`, { tag: '@critical' }, async ({ page }) => {
     test.setTimeout(90_000);

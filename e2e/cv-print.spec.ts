@@ -27,7 +27,7 @@ test('printing the app gives one page with a note pointing to /cv/', async ({ pa
 
 /** /cv/ as recruiters use it: printed to A4, and read on a phone. */
 test.describe('/cv/ print and small screens', () => {
-  test('prints in CV order to at most 4 A4 pages, names and levels only, in black', async ({ page }) => {
+  test('prints in CV order to at most 5 A4 pages, names and levels only, in black', async ({ page }) => {
     await page.goto('/cv/');
     await page.emulateMedia({ media: 'print' });
     // The order a CV is read in: the summary first, experience before skills, projects before education.
@@ -38,15 +38,16 @@ test.describe('/cv/ print and small screens', () => {
     expect(ids.indexOf('cv-projects')).toBeLessThan(ids.indexOf('cv-education'));
     const pages = pageCount(await page.pdf({ format: 'A4', preferCSSPageSize: true }));
     expect(pages).toBeGreaterThan(0);
-    expect(pages).toBeLessThanOrEqual(4);
+    // Five pages at most since app 4362 (the owner's line height and section titles).
+    expect(pages).toBeLessThanOrEqual(5);
     // Skill descriptions are left out of print: names and levels only.
     const prose = page.locator('main li[id] > p:not(:first-child)');
     expect(await prose.count()).toBeGreaterThan(0);
     for (const display of await prose.evaluateAll((els) => els.map((e) => getComputedStyle(e).display))) expect(display).toBe('none');
-    const greys = await page.evaluate(() =>
+    const grays = await page.evaluate(() =>
       [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && getComputedStyle(e).color !== 'rgb(0, 0, 0)').map((e) => e.tagName),
     );
-    expect(greys, 'every printed element is black').toEqual([]);
+    expect(grays, 'every printed element is black').toEqual([]);
     // External links print their address next to them (paper has no links).
     await expect(page.locator('main a[href^="http"] + span').first()).toBeVisible();
   });

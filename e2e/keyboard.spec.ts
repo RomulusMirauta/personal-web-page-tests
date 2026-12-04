@@ -442,7 +442,9 @@ test.describe('keyboard: focus follows the wheel', () => {
     expect((await focused(page)).text, 'the click left no focus on the button').not.toMatch(/next section/i);
     const cats = await categoryIds(page);
     const p = await arcPoint(page, cats[1]);
-    await page.mouse.move(p.x, p.y, { steps: 4 });
+    // From the side of the screen straight onto the arc (a path over another category's tree would hover that one first).
+    await page.mouse.move(5, p.y);
+    await page.mouse.move(p.x, p.y, { steps: 8 });
     await expectMode(page, 'hover', cats[1]);
     await page.keyboard.press('Enter');
     await expectMode(page, 'detail', cats[1]);

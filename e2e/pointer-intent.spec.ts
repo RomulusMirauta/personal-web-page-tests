@@ -18,16 +18,16 @@ import type { Page } from '@playwright/test';
 
 type Pt = { x: number; y: number };
 
-/** Viewport centre and radius of a node, from its rendered face. */
-async function nodeCentre(page: Page, id: string): Promise<Pt & { r: number }> {
+/** Viewport center and radius of a node, from its rendered face. */
+async function nodeCenter(page: Page, id: string): Promise<Pt & { r: number }> {
   return page.evaluate((id) => {
     const face = document.querySelector(`[data-el="node"][data-node-id="${id}"] circle[class*="face"]`)!.getBoundingClientRect();
     return { x: face.x + face.width / 2, y: face.y + face.height / 2, r: face.width / 2 };
   }, id);
 }
 
-/** Viewport point of the ring's centre (the hub's hole). */
-async function ringCentre(page: Page): Promise<Pt> {
+/** Viewport point of the ring's center (the hub's hole). */
+async function ringCenter(page: Page): Promise<Pt> {
   return page.evaluate(() => {
     const c = window.__wheel!.geometry().center;
     const m = (document.querySelector('svg[data-active]') as SVGSVGElement).getScreenCTM()!;
@@ -143,9 +143,9 @@ test.describe('pointer intent: nodes', () => {
       ({ id, fallback }) => window.__site!.getState().nav.hard.find((c) => c.id === id)!.nodes.find((n) => n.id !== fallback)!.id,
       { id: cat.id, fallback: cat.node },
     );
-    const aim = await nodeCentre(page, node);
+    const aim = await nodeCenter(page, node);
     // Out from the hub's hole straight onto the node's resting spot.
-    const c = await ringCentre(page);
+    const c = await ringCenter(page);
     await page.mouse.move(c.x, c.y);
     await page.mouse.move(aim.x, aim.y, { steps: 6 });
     await expectMode(page, 'hover', cat.id);
@@ -166,7 +166,7 @@ test.describe('pointer intent: nodes', () => {
         [...document.querySelectorAll(`[data-el="node"][data-cat-id="${id}"]`)].map((n) => n.getAttribute('data-node-id')!).find((n) => n !== before)!,
       { id: cat.id, before },
     );
-    const p = await nodeCentre(page, other);
+    const p = await nodeCenter(page, other);
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await frames(page);
     // The clock is held: passing onto the node alone does not select it …
@@ -189,7 +189,7 @@ test.describe('pointer intent: nodes', () => {
     // A start node whose straight path to the panel passes over other nodes.
     let found = false;
     for (const start of nodes) {
-      const from = await nodeCentre(page, start);
+      const from = await nodeCenter(page, start);
       const path = Array.from({ length: 25 }, (_v, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / 25, y: from.y + ((to.y - from.y) * (i + 1)) / 25 }));
       const crosses = await page.evaluate(
         ({ path, start }) => path.some((p) => {
@@ -237,7 +237,7 @@ test.describe('pointer intent: nodes', () => {
         [...document.querySelectorAll(`[data-el="node"][data-cat-id="${id}"]`)].map((n) => n.getAttribute('data-node-id')!).find((n) => n !== before)!,
       { id: cat.id, before },
     );
-    const o = await nodeCentre(page, other);
+    const o = await nodeCenter(page, other);
     await page.mouse.move(o.x, o.y, { steps: 3 });
     await settle(page);
     await expect.poll(() => selected(page)).toBe(other);
@@ -258,7 +258,7 @@ test.describe('pointer intent: nodes', () => {
     await settle(page);
     // The deep link put keyboard focus on the selected node.
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-node-id') ?? null)).toBe(linked);
-    const p = await nodeCentre(page, other);
+    const p = await nodeCenter(page, other);
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await settle(page);
     await expect.poll(() => selected(page)).toBe(other);

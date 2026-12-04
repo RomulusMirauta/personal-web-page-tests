@@ -3,9 +3,10 @@ import { expect, test } from './support/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The detail view's spec card (the media slot of a skill without its own image or video): its glyph
- * wears the skill's level look, a soft-skill card stays balanced, and the project names it lists
- * are never cut in the middle, also after a live resize.
+ * The detail view's spec card (the media slot of a skill without its own image or video), card V5 (app
+ * 4359): its glyph is always drawn full in the category color, whatever the skill's level (nothing is faded
+ * in the panel; the wheel node keeps its level look); a soft-skill card stays balanced; the card lists no
+ * project names (the Projects evidence row lists them) and keeps its facts inside, also after a live resize.
  */
 
 type Where = { wheel: 'hard' | 'soft'; cat: string; node: string };
@@ -22,10 +23,10 @@ async function openNode(page: Page, w: Where): Promise<void> {
   await dispatch(page, { t: 'wheel/set', wheel: w.wheel }, { t: 'cat/open', cat: w.cat, node: w.node });
 }
 
-/** Runs in the page: a computed colour → [r, g, b, a] via a canvas (color-mix resolves). */
-function rgba(colour: string): number[] {
+/** Runs in the page: a computed color → [r, g, b, a] via a canvas (color-mix resolves). */
+function rgba(color: string): number[] {
   const el = document.createElement('div');
-  el.style.color = colour;
+  el.style.color = color;
   document.body.append(el);
   const resolved = getComputedStyle(el).color;
   el.remove();
@@ -36,7 +37,7 @@ function rgba(colour: string): number[] {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`${theme}: the spec card's glyph wears the skill's level look (its face on the wheel)`, async ({ page }) => {
+  test(`${theme}: the spec card's glyph is always full, in the category color, whatever the skill's level`, async ({ page }) => {
     test.setTimeout(90_000);
     await openApp(page, { theme });
     await page.addScriptTag({ content: `window.__rgba = ${rgba.toString()};` });
@@ -48,30 +49,23 @@ for (const theme of ['dark', 'light'] as const) {
       await openNode(page, w);
       if ((await page.locator(sel.specCard).count()) === 0) continue;
       seen.add(visual);
-      const r = await page.evaluate((id) => {
-        // The selected node takes keyboard focus (a focus face): compare its resting face.
+      const r = await page.evaluate((cat) => {
         (document.activeElement as HTMLElement | null)?.blur();
         const toRgba = (window as unknown as { __rgba: (c: string) => number[] }).__rgba;
-        const glyph = document.querySelector('[data-spec-card] [data-visual]')!;
-        const face = document.querySelector(`[data-node-id="${id}"] [class*="face"]`)!;
+        const glyph = document.querySelector('[data-spec-card] > div')!;
+        // The category's full color: the face of one of its expert (l3) nodes on the wheel.
+        const full = document.querySelector(`[data-cat-id="${cat}"][data-visual="l3"] [class*="face"]`)!;
         const g = getComputedStyle(glyph);
-        const f = getComputedStyle(face);
-        return {
-          visual: glyph.getAttribute('data-visual'),
-          fill: toRgba(g.backgroundColor).join(),
-          face: toRgba(f.fill).join(),
-          ring: g.borderTopStyle === 'dashed' ? toRgba(g.borderTopColor).join() : null,
-          faceRing: f.strokeDasharray !== 'none' ? toRgba(f.stroke).join() : null,
-        };
-      }, w.node);
-      expect(r, `${w.node} (${theme})`).toEqual({ visual, fill: r.face, face: r.face, ring: r.faceRing, faceRing: r.faceRing });
+        return { visual: glyph.getAttribute('data-visual'), fill: toRgba(g.backgroundColor).join(), full: toRgba(getComputedStyle(full).fill).join(), ring: g.borderTopStyle };
+      }, w.cat);
+      expect(r, `${w.node} (${theme})`).toEqual({ visual: null, fill: r.full, full: r.full, ring: 'none' });
       if (seen.size === 3) break;
     }
     expect(seen.size, 'spec cards of three level looks').toBe(3);
   });
 }
 
-test('a soft-skill spec card is balanced: the glyph is centred unless facts stand beside it', async ({ page }) => {
+test('a soft-skill spec card is balanced: the glyph is centered unless facts stand beside it', async ({ page }) => {
   test.setTimeout(90_000);
   await openApp(page);
   await dispatch(page, { t: 'wheel/set', wheel: 'soft' });
@@ -86,10 +80,10 @@ test('a soft-skill spec card is balanced: the glyph is centred unless facts stan
         const card = document.querySelector('[data-spec-card]');
         if (!card) return null;
         const box = card.getBoundingClientRect();
-        const glyph = card.querySelector('[data-visual]')!.getBoundingClientRect();
+        const glyph = card.querySelector(':scope > div')!.getBoundingClientRect();
         return {
           facts: card.querySelectorAll('dl dt').length,
-          // The glyph's distance from the card's centre line, as a share of the card's width.
+          // The glyph's distance from the card's center line, as a share of the card's width.
           offset: Math.abs((glyph.left + glyph.right) / 2 - (box.left + box.right) / 2) / box.width,
         };
       });
@@ -103,28 +97,11 @@ test('a soft-skill spec card is balanced: the glyph is centred unless facts stan
   expect(off).toEqual([]);
 });
 
-/** The spec card's project names: whole, one per line, inside the card; a "+N" counts the rest. */
-async function projectNames(page: Page) {
-  return page.evaluate(() => {
-    const card = document.querySelector('[data-spec-card]')!;
-    const box = card.getBoundingClientRect();
-    const names = [...card.querySelectorAll<HTMLElement>('[data-project-name]')];
-    const rects = names.map((n) => n.getBoundingClientRect());
-    return {
-      texts: names.map((n) => n.textContent!),
-      // Each name starts a line of its own and is never clipped.
-      ownLines: rects.every((r, i) => i === 0 || r.top >= rects[i - 1].bottom - 0.5),
-      clipped: names.filter((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1).map((n) => n.textContent),
-      inside: rects.every((r) => r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.right <= box.right + 0.5),
-    };
-  });
-}
-
 for (const viewport of [
   { width: 1920, height: 1080 },
   { width: 1366, height: 768 },
 ]) {
-  test(`project names on a spec card are never cut mid-name (${viewport.width}×${viewport.height})`, async ({ page }) => {
+  test(`a spec card lists no projects (the Projects row lists them all) and keeps its facts inside (${viewport.width}×${viewport.height})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(viewport);
     await openApp(page);
@@ -132,40 +109,48 @@ for (const viewport of [
     let checked = 0;
     for (const w of await allNodes(page)) {
       await openNode(page, w);
-      // A skill with its own image or video has no spec card; a card without projects has no names.
-      if ((await page.locator(`${sel.specCard} [data-project-name]`).count()) === 0) continue;
+      // A skill with its own image or video has no spec card; only skills with projects count here.
+      if ((await page.locator(sel.specCard).count()) === 0) continue;
+      if ((await page.locator('[data-detail-panel] [data-chip-list="proj"]').count()) === 0) continue;
       checked++;
-      const r = await projectNames(page);
-      // Only the last name may carry a "+N" for the names left out.
-      const plusN = r.texts.filter((t) => / \+\d+$/.test(t));
-      const lastOnly = plusN.length === 0 || (plusN.length === 1 && / \+\d+$/.test(r.texts.at(-1)!));
-      if (!lastOnly || !r.ownLines || r.clipped.length > 0 || !r.inside || r.texts.some((t) => !t.trim())) bad.push(`${w.node}: ${JSON.stringify(r)}`);
+      const r = await page.evaluate(() => {
+        const card = document.querySelector('[data-spec-card]')!;
+        const box = card.getBoundingClientRect();
+        const facts = [...card.querySelectorAll('dt, dd')].map((e) => e.getBoundingClientRect());
+        return {
+          names: card.querySelectorAll('[data-project-name]').length,
+          dts: [...card.querySelectorAll('dt')].map((d) => d.textContent?.trim()),
+          inside: facts.every((f) => f.top >= box.top - 0.5 && f.bottom <= box.bottom + 0.5 && f.right <= box.right + 0.5),
+        };
+      });
+      if (r.names > 0 || r.dts.some((t) => /^projects$/i.test(t ?? '')) || !r.inside) bad.push(`${w.node}: ${JSON.stringify(r)}`);
     }
-    expect(checked, 'spec cards that list projects').toBeGreaterThan(0);
+    expect(checked, 'spec cards of skills with projects').toBeGreaterThan(0);
     expect(bad).toEqual([]);
   });
 }
 
-test('project names refit on a live resize, without errors', async ({ page }) => {
+test('a spec card keeps its facts inside on a live resize, without errors', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   const errors = trackErrors(page);
   await openApp(page);
-  // The skill whose card lists the most projects.
-  let best: { w: Where; names: number } | null = null;
+  // The first skill with a spec card and a Projects row.
+  let found: Where | null = null;
   for (const w of await allNodes(page)) {
     await openNode(page, w);
-    const names = await page.locator(`${sel.specCard} [data-project-name]`).count();
-    if (names > (best?.names ?? 0)) best = { w, names };
+    if ((await page.locator(sel.specCard).count()) > 0 && (await page.locator('[data-detail-panel] [data-chip-list="proj"]').count()) > 0) {
+      found = w;
+      break;
+    }
   }
-  expect(best, 'a spec card lists projects').not.toBeNull();
-  await openNode(page, best!.w);
+  expect(found, 'a skill with a spec card and projects').not.toBeNull();
   const fit = () =>
     page.evaluate(async () => {
       await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
       const card = document.querySelector('[data-spec-card]')!.getBoundingClientRect();
-      const names = [...document.querySelectorAll('[data-spec-card] [data-project-name]')];
-      return { names: names.length, inside: names.every((n) => n.getBoundingClientRect().bottom <= card.bottom + 0.5) };
+      const facts = [...document.querySelectorAll('[data-spec-card] dd')];
+      return facts.length > 0 && facts.every((n) => n.getBoundingClientRect().bottom <= card.bottom + 0.5);
     });
   const laptop = await fit();
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -174,8 +159,6 @@ test('project names refit on a live resize, without errors', async ({ page }) =>
   await page.setViewportSize({ width: 1366, height: 768 });
   await settle(page);
   const back = await fit();
-  expect({ laptop: laptop.inside, desktop: desktop.inside, back: back.inside }).toEqual({ laptop: true, desktop: true, back: true });
-  expect(desktop.names, 'names shown').toBeGreaterThan(0);
-  expect(back.names, 'the same names as before the resize').toBe(laptop.names);
+  expect({ laptop, desktop, back }).toEqual({ laptop: true, desktop: true, back: true });
   expect(errors).toEqual([]);
 });

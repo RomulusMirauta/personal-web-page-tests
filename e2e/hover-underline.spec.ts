@@ -4,7 +4,7 @@ import { expect, test } from './support/test';
 
 /**
  * No underline on a mouse hover for the app's controls (4356): Book a call, the Contact rows and the
- * Projects links are marked by the reticle and their colour when hovered; keyboard focus
+ * Projects links are marked by the reticle and their color when hovered; keyboard focus
  * (:focus-visible) still underlines them, so a keyboard user sees where focus is.
  */
 

@@ -4,10 +4,9 @@ import type { Page } from '@playwright/test';
 
 /**
  * The spec card (the detail view's media slot for skills without their own image) across screen
- * sizes: its labels stay legible (12 CSS px at least) and a step below their values, fact groups
- * stay visibly apart, a short fact block sits centred, a wrapped project name reads as one item and
- * stays inside the card, and on a phone every card keeps its facts inside its border and clear of
- * its category tag.
+ * sizes, card V5 (app 4359): its labels stay legible (12 CSS px at least) and as large as their values,
+ * fact groups stay visibly apart, a short fact block sits centered, the card lists no project names (the
+ * Projects evidence row does), and on a phone every card keeps its facts inside its border.
  */
 
 /** A generic legibility floor for small print, in CSS px. */
@@ -58,7 +57,7 @@ function cardMetrics(page: Page) {
     const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize) * k;
     const groups = [...card.querySelectorAll('dl > div')];
     const box = card.getBoundingClientRect();
-    const glyph = card.querySelector('[data-visual]')!.getBoundingClientRect();
+    const glyph = card.querySelector(':scope > div')!.getBoundingClientRect();
     const right = Math.max(...[...card.querySelectorAll('dt, dd')].map((el) => text(el).right));
     return {
       labels: groups.map((g) => size(g.querySelector('dt')!)),
@@ -78,7 +77,7 @@ for (const [w, h] of [
   test.describe(`spec card at ${w}×${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
 
-    test('labels stay legible and a step below their values; fact groups stay apart', async ({ page }) => {
+    test('labels stay legible and as large as their values; fact groups stay apart', async ({ page }) => {
       test.setTimeout(90_000);
       await openApp(page);
       const sample = await sampleCards(page);
@@ -87,12 +86,13 @@ for (const [w, h] of [
         await openNode(page, node);
         const m = await cardMetrics(page);
         for (const px of m.labels) expect(px, `${node.node}: label CSS px`).toBeGreaterThanOrEqual(MIN_TEXT_PX - 0.05);
-        m.labels.forEach((label, i) => expect(label, `${node.node}: label smaller than its value`).toBeLessThan(m.values[i]));
+        // Card V5: labels and values at one size (the description's).
+        m.labels.forEach((label, i) => expect(Math.abs(label - m.values[i]!), `${node.node}: label vs its value`).toBeLessThanOrEqual(0.05));
         const caption = Math.max(...m.captionGaps);
         for (const g of m.captionGaps) expect(g, `${node.node}: caption above its value`).toBeGreaterThanOrEqual(0);
         // Groups read as groups: the space between two facts is larger than inside one.
         for (const g of m.groupGaps) expect(g, `${node.node}: gap between facts vs caption gap`).toBeGreaterThan(caption);
-        // Two facts: the block sits centred (the same space on both sides, within a few % of the card).
+        // Two facts: the block sits centered (the same space on both sides, within a few % of the card).
         if (m.groupGaps.length === 1) expect(Math.abs(m.sides[0] - m.sides[1]), `${node.node}: side spaces`).toBeLessThanOrEqual(0.2);
       }
     });
@@ -101,86 +101,26 @@ for (const [w, h] of [
 
 for (const [w, h] of [
   [1920, 1080],
-  [1366, 768],
   [1280, 720],
-  [960, 540],
 ] as const) {
   test.describe(`spec card project names at ${w}×${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
 
-    test('a wrapped project name reads as one item and stays inside the card', async ({ page }) => {
+    test('the card lists no project names: the Projects evidence row lists them once', async ({ page }) => {
       test.setTimeout(120_000);
       await openApp(page);
       const problems: string[] = [];
       let cards = 0;
       for (const node of await nodesOf(page, 'hard')) {
         await openNode(page, node);
-        if ((await page.locator('[data-media-slot] [data-project-name]').count()) === 0) continue;
+        if ((await page.locator('[data-media-slot] [data-spec-card]').count()) === 0) continue;
+        if ((await page.locator('[data-detail-panel] [data-chip-list="proj"]').count()) === 0) continue;
         cards++;
-        const names = await page.evaluate(() => {
-          const card = document.querySelector('[data-media-slot] [data-spec-card]')!;
-          const cs = getComputedStyle(card);
-          const box = card.getBoundingClientRect();
-          const k = box.width / (card as HTMLElement).offsetWidth;
-          // The card's content box: what its border and padding leave (the names must stay in it).
-          const content = {
-            left: box.left + (parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft)) * k,
-            right: box.right - (parseFloat(cs.borderRightWidth) + parseFloat(cs.paddingRight)) * k,
-          };
-          const els = [...document.querySelectorAll('[data-media-slot] [data-project-name]')];
-          // An em on screen (the stage's scale applied, like the text boxes below).
-          const em = (els.length ? parseFloat(getComputedStyle(els[0]).fontSize) : 16) * k;
-          const charRects = (el: Element) => {
-            const out: { top: number; left: number; right: number; ch: string }[] = [];
-            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-              for (let i = 0; i < n.textContent!.length; i++) {
-                const range = document.createRange();
-                range.setStart(n, i);
-                range.setEnd(n, i + 1);
-                const r = range.getClientRects()[0];
-                if (r && r.width > 0) out.push({ top: Math.round(r.top), left: r.left, right: r.right, ch: n.textContent![i] });
-              }
-            }
-            return out;
-          };
-          return els.map((el) => {
-            const chars = charRects(el);
-            const lines: { top: number; left: number; text: string }[] = [];
-            for (const c of chars) {
-              const line = lines.find((l) => Math.abs(l.top - c.top) <= 3);
-              if (line) {
-                line.text += c.ch;
-                line.left = Math.min(line.left, c.left);
-              } else lines.push({ top: c.top, left: c.left, text: c.ch });
-            }
-            lines.sort((a, b) => a.top - b.top);
-            const r = el.getBoundingClientRect();
-            const more = el.querySelector('[data-more]')?.getBoundingClientRect();
-            const right = Math.max(...chars.map((c) => c.right));
-            return {
-              name: el.textContent!,
-              // One marker per name, so a wrapped name does not read as two; its next lines start
-              // where its text does, after the marker.
-              marked: getComputedStyle(el, '::before').content !== 'none' && parseFloat(getComputedStyle(el, '::before').borderTopWidth) > 0,
-              aligned: lines.slice(1).every((l) => Math.abs(l.left - lines[0].left) <= 0.15 * em),
-              hyphenBreak: lines.slice(0, -1).some((l) => /-$/.test(l.text.trim())),
-              // The name's box stays in the card's content box; text running past it is cut there
-              // (with an ellipsis) rather than by the card's edge.
-              inside:
-                r.left >= content.left - 0.5 &&
-                r.right <= content.right + 0.5 &&
-                (right <= r.right + 0.5 || getComputedStyle(el).overflowX === 'hidden'),
-              // A "+N" after the last name shown is never cut.
-              moreShown: !more || (more.left >= r.left - 0.5 && more.right <= r.right + 0.5),
-            };
-          });
-        });
-        for (const n of names) {
-          if (!n.marked || !n.aligned || n.hyphenBreak || !n.inside || !n.moreShown) problems.push(`${node.node}: ${JSON.stringify(n)}`);
-        }
+        const names = await page.locator('[data-media-slot] [data-project-name]').count();
+        const dts = await page.locator('[data-media-slot] [data-spec-card] dt').allTextContents();
+        if (names > 0 || dts.some((t) => /^projects$/i.test(t.trim()))) problems.push(`${node.node}: ${names} names, facts ${dts.join(', ')}`);
       }
-      expect(cards, 'spec cards that list projects').toBeGreaterThan(0);
+      expect(cards, 'spec cards of skills with projects').toBeGreaterThan(0);
       expect(problems, `project names at ${w}×${h}`).toEqual([]);
     });
   });

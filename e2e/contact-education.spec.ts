@@ -81,8 +81,13 @@ test.describe('Contact and Education sections', () => {
     const region = education(page);
     const chart = region.getByRole('img').first();
     await expect(chart).toHaveAccessibleName(/^Timeline from \d{4} to today: .*(schools?|courses?).*jobs?/i);
-    const kinds = await region.locator('li[data-kind]').evaluateAll((lis) => lis.map((li) => li.getAttribute('data-kind')));
+    // The timeline: the list that holds the jobs (the certificate and diploma cards under At a glance are a list of their own).
+    const timeline = region.locator('ol, ul').filter({ has: page.locator(':scope > li[data-kind="work"]') }).first();
+    const kinds = await timeline.locator(':scope > li[data-kind]').evaluateAll((lis) => lis.map((li) => li.getAttribute('data-kind')));
     expect(new Set(kinds), 'schools and jobs on one timeline').toEqual(new Set(kinds.filter((k) => k === 'education' || k === 'work' || k === 'gap')));
+    // The certificates and the degree's diploma: cards of their own, outside the timeline (app 4360).
+    const cards = await region.locator('li[data-kind="certificate"], li[data-kind="degree"]').count();
+    expect(cards, 'certificate cards').toBeGreaterThan(0);
     expect(kinds).toContain('education');
     expect(kinds).toContain('work');
     const name = (await chart.getAttribute('aria-label')) ?? '';
@@ -110,7 +115,7 @@ test.describe('Contact and Education sections', () => {
     expect(shown, 'one form shown').toHaveLength(1);
     expect(shown[0].length, `"${shown[0]}" is shorter than the name`).toBeLessThan('education'.length);
     expect('EDUCATION'.startsWith(shown[0].toUpperCase()), `"${shown[0]}" abbreviates the name`).toBe(true);
-    // The neighbour's button keeps the whole name too.
+    // The neighbor's button keeps the whole name too.
     await show(page, 'experience');
     await expect(ui.nextSection(page)).toHaveAccessibleName(/^next section: education$/i);
   });

@@ -94,7 +94,7 @@ test.describe('404 page key cap', () => {
     { width: 1920, height: 1080 },
     { width: 1366, height: 768 },
   ]) {
-    test(`shows an arrow icon centred in a square cap at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    test(`shows an arrow icon centered in a square cap at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(MISSING);
       // The icon's geometry comes from an external sprite: wait until it has loaded.
@@ -110,7 +110,7 @@ test.describe('404 page key cap', () => {
         return {
           text: cap.textContent,
           href: use.getAttribute('href'),
-          // Centre of the arrow's ink minus the centre of the cap's inside.
+          // Center of the arrow's ink minus the center of the cap's inside.
           dx: ink.left + ink.width / 2 - (c.left + l + (c.width - l - rt) / 2),
           dy: ink.top + ink.height / 2 - (c.top + t + (c.height - t - b) / 2),
           square: Math.abs(c.width - c.height),

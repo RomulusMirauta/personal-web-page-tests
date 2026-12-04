@@ -4,7 +4,7 @@ import { finishAnimations } from './support/axe';
 import { expect, test } from './support/test';
 
 /**
- * Theme contrast from computed colours, so the result does not depend on the background's pixels:
+ * Theme contrast from computed colors, so the result does not depend on the background's pixels:
  * text over a translucent plate is checked against the worst case behind it (black), which the
  * light theme's plates must survive.
  */
@@ -21,8 +21,8 @@ const contrast = (a: Rgb, b: Rgb) => {
 };
 
 /**
- * Runs in the page: resolves CSS colours (color(), color-mix() included) through a canvas, and
- * composites translucent layers over black. Returns, per element, its text colour and the colour
+ * Runs in the page: resolves CSS colors (color(), color-mix() included) through a canvas, and
+ * composites translucent layers over black. Returns, per element, its text color and the color
  * behind it.
  */
 async function textOnPlates(page: Page, root: string): Promise<{ text: string; fg: Rgb; bg: Rgb }[]> {
@@ -61,7 +61,7 @@ async function textOnPlates(page: Page, root: string): Promise<{ text: string; f
   }, root);
 }
 
-/** A computed colour pair of one element: its text over its own background. */
+/** A computed color pair of one element: its text over its own background. */
 async function ownPair(page: Page, selector: string): Promise<{ fg: Rgb; bg: Rgb }> {
   return page.locator(selector).first().evaluate((el) => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -122,7 +122,7 @@ test.describe('theme contrast', { tag: '@a11y' }, () => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('light: the category tag of the skill card reaches 4.5:1 in every category of both wheels', async ({ page }) => {
+  test('light: the skill card facts (LEVEL, SINCE) reach 4.5:1 in every category of both wheels', async ({ page }) => {
     await openApp(page, { theme: 'light' });
     const low: string[] = [];
     let checked = 0;
@@ -130,9 +130,11 @@ test.describe('theme contrast', { tag: '@a11y' }, () => {
       await dispatch(page, { t: 'wheel/set', wheel });
       for (const cat of await categoryIds(page, wheel)) {
         await dispatch(page, { t: 'cat/open', cat });
-        const tag = '[data-media-slot] [class*="tag"]';
-        if ((await page.locator(tag).count()) > 0) {
-          const { fg, bg } = await ownPair(page, tag);
+        // Card V5 (app 4359) has no category tag: its facts carry the text, on the card's own background.
+        const fact = '[data-media-slot] [data-spec-card] dd';
+        if ((await page.locator(fact).count()) > 0) {
+          const { fg } = await ownPair(page, fact);
+          const { bg } = await ownPair(page, '[data-media-slot] [data-spec-card]');
           const ratio = contrast(fg, bg);
           checked++;
           if (ratio < 4.5) low.push(`${cat}: ${ratio.toFixed(2)}:1`);
@@ -140,7 +142,7 @@ test.describe('theme contrast', { tag: '@a11y' }, () => {
         await dispatch(page, { t: 'back' });
       }
     }
-    expect(checked, 'skill cards with a category tag').toBeGreaterThan(0);
+    expect(checked, 'skill cards with facts').toBeGreaterThan(0);
     expect(low).toEqual([]);
   });
 

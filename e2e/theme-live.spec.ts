@@ -3,12 +3,12 @@ import { appPath, dispatch, openApp, screenOrder, ui } from './support/app';
 import { expect, test } from './support/test';
 
 /**
- * What the browser draws and how much the page moves follow the app live: the colour scheme and
- * the browser chrome colour follow the theme (T), an OS "reduce motion" switch applies at once, and
+ * What the browser draws and how much the page moves follow the app live: the color scheme and
+ * the browser chrome color follow the theme (T), an OS "reduce motion" switch applies at once, and
  * a skip before the scripts have loaded says the app is loading.
  */
 
-/** Colour schemes in use and the theme metas. Browsers take the first theme-color in tree order. */
+/** Color schemes in use and the theme metas. Browsers take the first theme-color in tree order. */
 async function scheme(page: Page) {
   return page.evaluate(() => {
     const cs = (el: Element) => getComputedStyle(el).colorScheme;
@@ -26,14 +26,14 @@ async function scheme(page: Page) {
   });
 }
 
-/** Relative luminance of a #rrggbb colour (0 black … 1 white). */
+/** Relative luminance of a #rrggbb color (0 black … 1 white). */
 function luminance(hex: string): number {
   const [r, g, b] = (hex.match(/^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? []).slice(1).map((h) => parseInt(h, 16) / 255);
   const f = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
-test('color-scheme and the browser chrome colour follow T', { tag: '@a11y' }, async ({ page }) => {
+test('color-scheme and the browser chrome color follow T', { tag: '@a11y' }, async ({ page }) => {
   await openApp(page);
   // A screen with scroll regions (they inherit the scheme from <body>).
   const screens = await screenOrder(page);
