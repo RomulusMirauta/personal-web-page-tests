@@ -3,7 +3,7 @@
 #   daily schedule       -> the full suite, sharded over 4 runners, one merged HTML report
 #   manual run           -> pick the tier and the URL (e.g. a preview deployment)
 # Every run uploads its HTML report (traces, screenshots and videos of failures inside).
-# The nightly report is also published on GitHub Pages, without traces and videos (job "pages").
+# The nightly report is also published on GitHub Pages, without traces (job "pages").
 name: e2e
 
 on:
@@ -117,8 +117,8 @@ jobs:
 
   # The nightly report on GitHub Pages (https://<owner>.github.io/<repo>/): the scheduled run, or a
   # manual full run against production, on main of this repository only (never a pull request or a
-  # fork). It publishes when tests fail too: the report shows the failure. Traces and videos are
-  # removed first; screenshots, test names and results stay. One-time setup: repository Settings ->
+  # fork). It publishes when tests fail too: the report shows the failure. Traces are
+  # removed first; screenshots, failure videos, test names and results stay. One-time setup: repository Settings ->
   # Pages -> Source "GitHub Actions", then the repository variable PUBLISH_REPORT = true.
   pages:
     name: publish report
@@ -155,7 +155,7 @@ jobs:
         with:
           name: merged-results
           path: .
-      - name: Strip traces and videos, add noindex and last-run.json
+      - name: Strip traces, add noindex and last-run.json
         run: >-
           node scripts/pages-report.ts --report playwright-report --results merged-results.json --out _site
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

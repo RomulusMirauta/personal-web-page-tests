@@ -15,16 +15,17 @@ application code. Out of scope here: unit/component tests (they import the sourc
 | A visitor gets stuck (keyboard, pointer, touch, Back) | reducer and key-map unit tests; E2E `keyboard`, `history`, `back-stays`, `mobile` |
 | Focus lost or trapped | `focus-order`, `focus-return`, `menu`, `controls` |
 | Accessibility regression (WCAG 2.2 AA is a requirement) | axe on every view and theme (`a11y`, `a11y-matrix`) plus contrast, target size, text spacing, zoom, reduced motion |
-| Layout breaks on a device the author does not own | relational layout checks at many viewports and zoom levels (`fit`, `screens-fit`, `text-floors`, `mobile*`) |
+| Layout breaks on a device the author does not own | relational layout checks at many viewports and zoom levels (`fit`, `screens-fit`, `common-line`, `text-floors`, `mobile*`) |
+| The content recruiters read is wrong or missing | `contact-open-to-work`, `profile`, `timeline-content`, `in-numbers`, `education-dates`, `lab-projects-figures`, `structured-data` |
 | Janky or wrong animation | motion and frame-time gates (private harness) |
 | Something ships that must not (personal data, third-party assets, weak CSP) | `privacy`, `csp`; build-output scan (private) |
 | `/cv/` fails without JS or in print | `cv`, `cv-nojs`, `cv-print` |
 
 ## Pyramid
 
-1. **Unit and component tests** (Vitest, ~1,570): layout maths, state and URL routes, key map, content schemas,
+1. **Unit and component tests** (Vitest, ~1,730): layout maths, state and URL routes, key map, content schemas,
    components in jsdom. Fast and exhaustive.
-2. **E2E** (Playwright, ~780 on the static build; this repo ports most of them to a black-box suite).
+2. **E2E** (Playwright, ~1,000 on the static build; this repo ports most of them to a black-box suite).
 3. **9 verification gates**: build, geometry, background, motion, smoothness, accessibility, Lighthouse,
    legal/privacy, content. The harness is checked with **planted defects** to prove each gate can fail.
 
@@ -44,10 +45,13 @@ read-only; only the publishing job may write to Pages.
 
 - The production build exposes a test-hook API only with `?test=1`: app state, intents, and a **manual animation
   clock**, so a test runs a transition to its end in one call. Tests wait on state, never on time.
-- Roles and accessible names first; nothing content-specific hard-coded; layout asserted by **relations** (inside
+- Roles and accessible names first; content read from the live page, and pinned only where it is the point (the roles
+  and work terms on Contact, the In numbers tiles, the job texts); layout asserted by **relations** (inside
   the viewport, no overlap, ≥ 12 px text, ≥ 24 px targets), not pixels.
 - A new or changed spec must pass `--repeat-each=3` on 8 workers. Locally a failure is a failure; CI retries once and
   reports the retry as **flaky**. A flaky test is fixed or removed, never left in place.
+- A real bug the suite finds before the app fixes it is pinned word for word as a **known issue** (annotated in the
+  report): anything else still fails, and so does the fix landing, so the pin leaves with the fix.
 - Traces, screenshots and videos are kept for failures. The public nightly report keeps screenshots and videos and drops
   traces.
 
@@ -56,7 +60,7 @@ read-only; only the publishing job may write to Pages.
 - **Accessibility:** axe-core with WCAG 2.0–2.2 A/AA tags on every screen, both themes, both key modes, laptop sizes;
   serious and critical findings fail, including results axe leaves for review; key rules must actually run; known
   findings sit in an allow-list that fails once they disappear. Beyond axe: focus order and return, visible focus,
-  names vs labels, the browser's accessibility tree, computed contrast, text spacing, forced colours, reduced motion,
+  names vs labels, the browser's accessibility tree, computed contrast, text spacing, forced colors, reduced motion,
   400 % zoom reflow.
 - **Privacy:** a phone-number pattern with an adversarial corpus (built from zero digits at runtime, so no number is
   ever written into the repo); one business number allowed, known by its SHA-256 only. Checked in visible text, HTML,
