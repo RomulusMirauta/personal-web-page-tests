@@ -20,7 +20,8 @@ test.describe('Projects screen', () => {
     for (let i = 0; i < count; i++) {
       await expect(cards.nth(i).getByRole('heading', { level: 4 })).toHaveText(/\S/);
     }
-    const repos = featured.getByRole('link', { name: /repo/i });
+    // Repository links are named Repo (a card may also link its published report: Latest report).
+    const repos = featured.getByRole('link', { name: /^Repo\b/ });
     expect(await repos.count(), 'featured repository links').toBeGreaterThan(0);
     for (const link of await repos.all()) {
       await expect(link).toHaveAttribute('href', /^https:\/\/github\.com\/[^/]+\/[^/]+/);

@@ -1,13 +1,14 @@
 import { dispatch, openApp, settle, ui } from './support/app';
-import { expect, test } from './support/test';
+import { expect, newContext, test } from './support/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The detail panel's chip rows: the project and employer chips, and the "Also used" group of tools
- * that belong to a skill without a node of their own. The group is plain text chips (no links) on
- * a row of its own, inside the text column and clear of the media slot. When the column has no room
- * for every chip, a "+N" fold says what it hides; Enter on it shows the rest and puts focus on the
- * first chip it revealed, with its focus ring whole.
+ * The detail panel's evidence rows: "Also used" (tools that belong to a skill without a node of their
+ * own, plain text chips, no links) first, then Experience, Projects and Education. Each row stays on one
+ * line and folds its own last chips into a "+N" that counts every item it hides; "Also used" shows at
+ * most 8 chips before its "+N". Enter on a "+N" reveals all of that row and puts focus on the first chip
+ * it revealed, its focus ring whole and clear of the bottom fade. Rows stay inside the text column, clear
+ * of the media slot.
  */
 
 type Opened = { cat: string; node: string };
@@ -17,20 +18,21 @@ async function hardNodes(page: Page): Promise<Opened[]> {
   return page.evaluate(() => window.__site!.getState().nav.hard.flatMap((c) => c.nodes.map((n) => ({ cat: c.id, node: n.id }))));
 }
 
-/** Open each node in turn and count its "Also used" items (folded ones included): the node with the most. */
+/** Open each node in turn and read its "Also used" total (folded items included): the node with the most. */
 async function busiestNode(page: Page): Promise<(Opened & { items: number }) | null> {
   let best: (Opened & { items: number }) | null = null;
   for (const n of await hardNodes(page)) {
     await dispatch(page, { t: 'cat/open', cat: n.cat, node: n.node });
-    const more = page.locator('[data-detail-panel] [data-chip-more] button');
-    if ((await more.count()) > 0) await more.click();
-    const items = await page.locator('[data-detail-panel] [data-also-used] li').count();
-    if (items > (best?.items ?? 0)) best = { ...n, items };
+    const total = await page.evaluate(() => Number(document.querySelector('[data-detail-panel] [data-chip-list="also"]')?.getAttribute('data-row-total') ?? 0));
+    if (total > (best?.items ?? 0)) best = { ...n, items: total };
   }
   return best;
 }
 
 const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** The scroll area's bottom fade while more content hides below, in stage px (half a px allowed). */
+const FADE_BELOW = 72;
 
 /**
  * CSS px of the focused element's focus ring (outline and offset) that its scroll area clips, the
@@ -56,6 +58,21 @@ function ringClipped(page: Page): Promise<number> {
   });
 }
 
+/**
+ * Stage px from the bottom of the focused chip's item to its scroll area's bottom edge while the area fades
+ * there (more below; Infinity when it does not: nothing covers the chip).
+ */
+function focusClearOfFade(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const li = document.activeElement?.closest<HTMLElement>('[data-detail-panel] [data-chip-list] > li');
+    const area = li?.closest<HTMLElement>('[data-scroll]');
+    if (!li || !area) return -Infinity;
+    if (!area.hasAttribute('data-more-below')) return Infinity;
+    const box = area.getBoundingClientRect();
+    return (box.bottom - li.getBoundingClientRect().bottom) / (box.height / area.offsetHeight);
+  });
+}
+
 for (const device of [
   { name: 'desktop', tag: [] as string[] },
   { name: 'phone', tag: ['@mobile'] },
@@ -68,8 +85,8 @@ for (const device of [
       expect(target, 'some skill lists "Also used" tools').not.toBeNull();
       await dispatch(page, { t: 'cat/open', cat: target!.cat, node: target!.node });
       const panel = ui.panel(page);
-      // Chips that do not fit the default view fold into "+N": show them.
-      const more = panel.locator('[data-chip-more] button');
+      // The row folds its last chips into "+N": show them all.
+      const more = panel.locator('[data-chip-list="also"] [data-chip-more] button');
       if ((await more.count()) > 0) await more.click();
       const list = panel.getByRole('list', { name: 'Also used' });
       await list.scrollIntoViewIfNeeded();
@@ -79,7 +96,7 @@ for (const device of [
       await expect(list.getByRole('link'), 'the tools have no page of their own: no links').toHaveCount(0);
 
       const box = await page.evaluate(() => {
-        const row = document.querySelector('[data-detail-panel] [data-also-used]')!;
+        const row = document.querySelector('[data-detail-panel] [data-chip-list="also"]')!;
         const media = document.querySelector('[data-media-slot]')!;
         const chips = Array.from(row.querySelectorAll('li')).map((li) => li.getBoundingClientRect().toJSON());
         return { row: row.getBoundingClientRect().toJSON(), media: media.getBoundingClientRect().toJSON(), chips, vw: innerWidth };
@@ -93,111 +110,68 @@ for (const device of [
       expect(box.row.left).toBeGreaterThanOrEqual(0);
       expect(overlaps(box.row as DOMRect, box.media as DOMRect)).toBe(false);
     });
-
-    test('"Also used" sits on a row of its own, one chip height per row, its caption on the first row', async ({ page }) => {
-      test.setTimeout(90_000);
-      await openApp(page);
-      const problems: string[] = [];
-      let checked = 0;
-      for (const { cat, node } of await hardNodes(page)) {
-        await dispatch(page, { t: 'cat/open', cat, node });
-        const more = page.locator('[data-detail-panel] [data-chip-more] button');
-        if ((await more.count()) > 0) await more.click();
-        const r = await page.evaluate(() => {
-          const also = document.querySelector('[data-detail-panel] [data-also-used]');
-          if (!also) return null;
-          const flow = also.parentElement!;
-          const main = [...flow.querySelectorAll(':scope > ul > li')].map((li) => li.getBoundingClientRect());
-          const chips = [...flow.querySelectorAll('li > *')].map((c) => c.getBoundingClientRect());
-          // Rows: chips whose middles fall inside the row's first chip.
-          const rows: DOMRect[][] = [];
-          for (const c of [...chips].sort((a, b) => a.top - b.top)) {
-            const row = rows.at(-1);
-            if (row && c.top + c.height / 2 < row[0].bottom) row.push(c);
-            else rows.push([c]);
-          }
-          const label = also.querySelector(':scope > span')!.getBoundingClientRect();
-          const first = also.querySelector('li')!.getBoundingClientRect();
-          return {
-            ownLine: main.length === 0 || also.getBoundingClientRect().top >= Math.max(...main.map((m) => m.bottom)) - 0.5,
-            mixedRows: rows.filter((row) => Math.max(...row.map((c) => c.height)) - Math.min(...row.map((c) => c.height)) > 0.5).length,
-            labelOnFirstRow: label.top >= first.top - 0.5 && label.bottom <= first.bottom + 0.5,
-          };
-        });
-        if (!r) continue;
-        checked++;
-        if (!r.ownLine || r.mixedRows > 0 || !r.labelOnFirstRow) problems.push(`${node}: ${JSON.stringify(r)}`);
-      }
-      expect(checked, 'skills with an "Also used" group').toBeGreaterThan(0);
-      expect(problems).toEqual([]);
-    });
   });
 }
 
-/**
- * Across the hard wheel, every fold is expanded with Enter. Its text and accessible name say what
- * it hides ("+N" for project or employer chips, "Also used +N" for tools, both joined by "·" when it
- * hides both); its accessible name starts with that text (label in name) and says what a press shows:
- * "+N, show N more", "Also used +N, show N more tools", "+N · Also used +M, show N more and M tools".
- * Focus lands on the first chip it shows (a project or employer chip first, else a tool), and that chip's focus ring
- * shows whole.
- */
 for (const viewport of [
   { width: 1920, height: 1080 },
   { width: 1366, height: 768 },
 ]) {
-  test(`a fold says what it hides; Enter reveals it and focuses the first revealed chip (${viewport.width}×${viewport.height})`, { tag: '@a11y' }, async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize(viewport);
+  test(`every evidence row folds into its own "+N"; Enter reveals the row and focuses its first revealed chip (${viewport.width}×${viewport.height})`, { tag: '@a11y' }, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const ctx = await newContext(browser, { viewport });
+    const page = await ctx.newPage();
     await openApp(page);
     const snapshot = () =>
       page.evaluate(() => {
         const panel = document.querySelector('[data-detail-panel]')!;
-        const count = (list: string) => panel.querySelectorAll(`[data-chip-list="${list}"] > li:not([data-chip-more])`).length;
-        const more = panel.querySelector<HTMLElement>('[data-chip-more] button');
-        // The chip item that has focus (or holds it), as [list, index].
+        const rows = [...panel.querySelectorAll<HTMLElement>('[data-chip-list]')].map((list) => {
+          const items = [...list.children].filter((li) => (li as HTMLElement).offsetParent !== null);
+          const tops = items.map((li) => li.getBoundingClientRect().top);
+          const more = list.querySelector<HTMLElement>(':scope > [data-chip-more] button');
+          return {
+            kind: list.getAttribute('data-chip-list')!,
+            total: Number(list.getAttribute('data-row-total')),
+            chips: list.querySelectorAll(':scope > li:not([data-chip-more])').length,
+            more: more ? Number(more.textContent!.trim().replace('+', '')) : 0,
+            oneLine: tops.every((t) => Math.abs(t - tops[0]!) <= 2),
+          };
+        });
         const li = document.activeElement?.closest('[data-detail-panel] [data-chip-list] > li');
-        return {
-          chips: count('chips'),
-          also: count('also'),
-          fold: more && {
-            text: more.textContent!.trim(),
-            name: more.getAttribute('aria-label'),
-            inGroup: Boolean(more.closest('[data-also-used]')),
-          },
-          focus: li ? [li.parentElement!.getAttribute('data-chip-list'), [...li.parentElement!.children].indexOf(li)] : null,
-        };
+        return { rows, focus: li ? [li.parentElement!.getAttribute('data-chip-list'), [...li.parentElement!.children].indexOf(li)] : null };
       });
-    const folds: string[] = [];
+    let withAlso = 0;
+    let folds = 0;
     for (const { cat, node } of await hardNodes(page)) {
       await dispatch(page, { t: 'cat/open', cat, node });
       const before = await snapshot();
-      if (!before.fold) continue;
-      await page.locator('[data-detail-panel] [data-chip-more] button').focus();
-      await page.keyboard.press('Enter');
-      await settle(page);
-      const after = await snapshot();
-      const chips = after.chips - before.chips;
-      const tools = after.also - before.also;
-      const word = tools === 1 ? 'tool' : 'tools';
-      const { inGroup } = before.fold;
-      const expected =
-        tools === 0
-          ? { text: `+${chips}`, name: `+${chips}, show ${chips} more`, inGroup: false }
-          : chips === 0
-            ? { text: inGroup ? `+${tools}` : `Also used +${tools}`, name: `${inGroup ? `+${tools}` : `Also used +${tools}`}, show ${tools} more ${word}`, inGroup }
-            : { text: `+${chips} · Also used +${tools}`, name: `+${chips} · Also used +${tools}, show ${chips} more and ${tools} ${word}`, inGroup: false };
-      expect({ ...before.fold, revealed: chips + tools > 0, focus: after.focus, folded: after.fold }, node).toEqual({
-        ...expected,
-        revealed: true,
-        focus: chips > 0 ? ['chips', before.chips] : ['also', before.also],
-        folded: null,
-      });
-      expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible')), `${node}: the focused chip shows its ring`).toBe(true);
-      expect(await ringClipped(page), `${node}: CSS px of the focus ring clipped by the column`).toBeLessThanOrEqual(0.01);
-      folds.push(node);
+      const also = before.rows.find((x) => x.kind === 'also');
+      if (also) {
+        withAlso++;
+        expect(before.rows[0]!.kind, `${node}: "Also used" is the first row`).toBe('also');
+        expect(also.chips, `${node}: at most 8 "Also used" chips before "+N"`).toBeLessThanOrEqual(8);
+      }
+      for (const row of before.rows) {
+        expect(row.chips, `${node} ${row.kind}: never folded below one chip`).toBeGreaterThanOrEqual(Math.min(1, row.total));
+        expect(row.chips + row.more, `${node} ${row.kind}: chips + "+N" = every item`).toBe(row.total);
+        expect(row.oneLine, `${node} ${row.kind}: one line while folded`).toBe(true);
+      }
+      for (const row of before.rows.filter((x) => x.more > 0)) {
+        await page.locator(`[data-detail-panel] [data-chip-list="${row.kind}"] [data-chip-more] button`).focus();
+        await page.keyboard.press('Enter');
+        await settle(page);
+        const after = await snapshot();
+        const opened = after.rows.find((x) => x.kind === row.kind)!;
+        expect([opened.chips, opened.more], `${node} ${row.kind}: "+N" reveals every item`).toEqual([row.total, 0]);
+        expect(after.focus, `${node} ${row.kind}: focus on the first revealed chip`).toEqual([row.kind, row.chips]);
+        expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible')), `${node}: the focused chip shows its ring`).toBe(true);
+        expect(await focusClearOfFade(page), `${node}: the focused chip clears the bottom fade (stage px)`).toBeGreaterThanOrEqual(FADE_BELOW - 0.5);
+        expect(await ringClipped(page), `${node}: CSS px of the focus ring clipped by the column`).toBeLessThanOrEqual(0.01);
+        folds++;
+      }
     }
-    // The fold is exercised: some skill has more chips than its column shows.
-    expect(folds.length, 'skills with a fold').toBeGreaterThan(0);
+    expect(withAlso, 'skills with an "Also used" row').toBeGreaterThan(0);
+    expect(folds, 'rows with a "+N"').toBeGreaterThan(0);
+    await ctx.close();
   });
 }

@@ -9,8 +9,19 @@ import { expect, test } from './support/test';
  * it and expect no violation.
  */
 
-/** The analytics the app is allowed to load: a page-view counter (script host and beacon host). */
-const ALLOWED_THIRD_PARTY = [/^https:\/\/gc\.zgo\.at$/, /^https:\/\/([a-z0-9-]+|\*)\.goatcounter\.com$/];
+/**
+ * The host sends the header; a local static server (a build checked before it ships, BASE_URL on
+ * localhost / 127.0.0.1, or a private network address) sends none, so there only the <meta> copy is checked.
+ */
+const BASE_URL = (process.env.BASE_URL ?? 'https://romulus-mirauta.vercel.app').replace(/\/+$/, '');
+// A build served on this machine or on the local network (loopback or a private IPv4 address) before it ships.
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$/.test(BASE_URL);
+
+/**
+ * The hosts the app may reach: the page-view counter (script host, beacon host and the public counters the
+ * Projects view counts read) and, since app 4357, this suite's published report (QA Lab reads its last-run.json).
+ */
+const ALLOWED_THIRD_PARTY = [/^https:\/\/romulusmirauta\.github\.io$/,/^https:\/\/gc\.zgo\.at$/, /^https:\/\/([a-z0-9-]+|\*)\.goatcounter\.com$/];
 
 type Policy = Map<string, string[]>;
 
@@ -78,11 +89,16 @@ test.describe('Content-Security-Policy', { tag: '@all-devices' }, () => {
     for (const path of [appPath(), '/cv/', '/this-page-does-not-exist/']) {
       const response = await request.get(path);
       const header = response.headers()['content-security-policy'];
-      expect(header, `${path}: CSP header`).toBeTruthy();
-      const fromHeader = parse(header);
-      expectStrict(fromHeader, `${path} header`);
-      // The header also forbids framing (a <meta> policy cannot).
-      expect(fromHeader.get('frame-ancestors'), `${path}: frame-ancestors`).toEqual(["'none'"]);
+      if (LOCAL_HOST && !header) {
+        // A local static server (a pre-release build) sends no host headers: only the <meta> is checked.
+        test.info().annotations.push({ type: 'note', description: `${path}: no CSP header from the local server ${BASE_URL}` });
+      } else {
+        expect(header, `${path}: CSP header`).toBeTruthy();
+        const fromHeader = parse(header);
+        expectStrict(fromHeader, `${path} header`);
+        // The header also forbids framing (a <meta> policy cannot).
+        expect(fromHeader.get('frame-ancestors'), `${path}: frame-ancestors`).toEqual(["'none'"]);
+      }
 
       const html = await response.text();
       const metas = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/gi)];

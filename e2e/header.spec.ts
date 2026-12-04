@@ -4,9 +4,9 @@ import { decode } from './support/png';
 import { expect, test } from './support/test';
 
 /**
- * The header band: the section (or category) title in the middle, the neighbours' names beside it
- * with the Q / E key caps at the edges. The rules are relations: the title stays centred, the keys
- * stay put, a neighbour's name never runs into the title, everything stays on screen, and a name too
+ * The header band: the section (or category) title in the middle, the neighbors' names beside it
+ * with the Q / E key caps at the edges. The rules are relations: the title stays centered, the keys
+ * stay put, a neighbor's name never runs into the title, everything stays on screen, and a name too
  * long for its side ends in an ellipsis with the full name as a tooltip rather than overlapping.
  * Text runs are read from DOM Ranges (the glyph run), clipped to the label's box (an ellipsised
  * label lays out its whole text but paints only its box). All values are CSS px.
@@ -19,7 +19,7 @@ const SIZES = [
   { width: 1024, height: 768 },
 ] as const;
 
-/** The least space between a neighbour's name and the title (CSS px): closer, the two read as one run of text. */
+/** The least space between a neighbor's name and the title (CSS px): closer, the two read as one run of text. */
 const MIN_GAP = 8;
 
 interface Rect {
@@ -83,10 +83,10 @@ async function band(page: Page): Promise<Band> {
   });
 }
 
-/** Relations that hold in every view: centred title, names clear of it, everything on screen. */
+/** Relations that hold in every view: centered title, names clear of it, everything on screen. */
 function expectBand(b: Band, what: string): void {
-  const centre = (b.title.left + b.title.right) / 2;
-  expect(Math.abs(centre - b.viewport.width / 2), `${what}: title centred (${centre.toFixed(1)} of ${b.viewport.width})`).toBeLessThanOrEqual(1);
+  const center = (b.title.left + b.title.right) / 2;
+  expect(Math.abs(center - b.viewport.width / 2), `${what}: title centered (${center.toFixed(1)} of ${b.viewport.width})`).toBeLessThanOrEqual(1);
   for (const [name, side, gap] of [
     ['previous', b.prev, b.title.left - b.prev.run.right],
     ['next', b.next, b.next.run.left - b.title.right],
@@ -116,7 +116,7 @@ async function openHeader(page: Page, flags: Record<string, string> = {}): Promi
 /** Wait one painted frame (labels re-fit on the frame after a layout change). */
 const frame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
-test.describe('header band: centred title, names clear of it, keys in place', () => {
+test.describe('header band: centered title, names clear of it, keys in place', () => {
   for (const vp of SIZES) {
     test(`at ${vp.width}×${vp.height}`, async ({ page }) => {
       await page.setViewportSize(vp);
@@ -182,7 +182,7 @@ test.describe('text-spacing override (WCAG 1.4.12): no name runs into the title'
   }
 });
 
-test('the neighbour names share one line, in every view (1920×1080)', async ({ page }) => {
+test('the neighbor names share one line, in every view (1920×1080)', async ({ page }) => {
   await openHeader(page);
   const lines = new Map<number, number>();
   const expectLine = async (what: string) => {
@@ -251,7 +251,7 @@ test('the header buttons show a visible focus indicator when reached with Tab', 
   expect(found, 'both header buttons are Tab stops').toBe(2);
 });
 
-test('Q and E sit centred in their key caps (glyph ink, 1920×1080)', async ({ page }) => {
+test('Q and E sit centered in their key caps (glyph ink, 1920×1080)', async ({ page }) => {
   await openHeader(page, { city: 'off' });
   const caps = await page.evaluate(() =>
     [...document.querySelectorAll('header[data-hud] nav kbd')].map((k) => {
@@ -261,7 +261,7 @@ test('Q and E sit centred in their key caps (glyph ink, 1920×1080)', async ({ p
   );
   expect(caps.map((c) => c.text)).toEqual(['Q', 'E']);
   const shot = decode(await page.screenshot());
-  /** Rows holding glyph ink inside the cap's rim (the colour at the inner corner is the cap's face). */
+  /** Rows holding glyph ink inside the cap's rim (the color at the inner corner is the cap's face). */
   const inkRows = (c: (typeof caps)[number]) => {
     const inset = Math.max(3, c.height * 0.12);
     const x0 = Math.ceil(c.left + inset);
@@ -288,9 +288,9 @@ test('Q and E sit centred in their key caps (glyph ink, 1920×1080)', async ({ p
   const [q, e] = caps;
   const eInk = inkRows(e);
   expect(Number.isFinite(eInk.top), 'the E glyph is drawn').toBe(true);
-  // E's flat top and bottom are its cap height: centred in the cap within a pixel row (anti-aliasing
+  // E's flat top and bottom are its cap height: centered in the cap within a pixel row (anti-aliasing
   // may add one row on another rasteriser).
-  expect(Math.abs((eInk.top + eInk.bottom) / 2 - (e.top + e.height / 2)), 'E ink centre vs cap centre').toBeLessThanOrEqual(1);
+  expect(Math.abs((eInk.top + eInk.bottom) / 2 - (e.top + e.height / 2)), 'E ink center vs cap center').toBeLessThanOrEqual(1);
   // Q's capital starts on the same row (its tail hangs below the baseline).
   expect(Math.abs(inkRows(q).top - q.top - (eInk.top - e.top)), 'Q ink top vs E ink top').toBeLessThanOrEqual(1);
 });

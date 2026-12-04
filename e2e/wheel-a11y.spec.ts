@@ -95,7 +95,7 @@ test.describe('wheel accessibility and render hygiene', () => {
     expect(await cursorOf(entry.locator('h4'))).toBe('text');
     expect(await cursorOf(entry.locator('h4 + p'))).toBe('text');
     // The summary is plain text that can be selected and copied: prose, so the I-beam.
-    expect(await cursorOf(entry.locator('p[id]'))).toBe('text');
+    expect(await cursorOf(entry.locator('p[data-part]').first())).toBe('text');
     // A card's padding is not text: the I-beam stays on its paragraphs.
     expect(await cursorOf(entry)).toBe('custom-arrow');
   });

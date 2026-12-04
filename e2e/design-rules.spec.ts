@@ -5,13 +5,13 @@ import type { Page } from '@playwright/test';
 /**
  * Design rules of the skill wheel that only the rendered app shows, read from computed styles:
  * - every skill is drawn in one of exactly three level looks, the strongest in the full category
- *   colour and each lower level a weaker mix of it with the page background; only the lowest level
+ *   color and each lower level a weaker mix of it with the page background; only the lowest level
  *   carries a dashed ring;
  * - a link (and the stub into a tree's root) takes the look of the node it leads to; in the light
- *   theme the lines and the lowest level's ring take the category colour mixed toward the text ink
+ *   theme the lines and the lowest level's ring take the category color mixed toward the text ink
  *   instead, so they keep at least 3:1 against the light background (WCAG 1.4.11);
  * - the level legend shows the same three looks, in order, one swatch per row;
- * - a node draws its hit area, its face and its icon, nothing else; icons are centred on the node
+ * - a node draws its hit area, its face and its icon, nothing else; icons are centered on the node
  *   and take the same share of every node.
  * Both themes are checked: the mixes go toward each theme's own background.
  */
@@ -20,7 +20,7 @@ type Rgb = [number, number, number];
 
 interface Drawn {
   bg: Rgb;
-  /** The text ink, and the share of the category colour in a light-theme line (--mix-cat-line). */
+  /** The text ink, and the share of the category color in a light-theme line (--mix-cat-line). */
   ink: Rgb;
   lineMix: number;
   nodes: {
@@ -41,11 +41,11 @@ interface Drawn {
   legend: { cat: Rgb; rows: { text: string; children: number; swatchChildren: number; fill: Rgb; border: string; borderColor: Rgb }[] };
 }
 
-/** Computed colours and the node structure of the hard wheel (call settle() first). */
+/** Computed colors and the node structure of the hard wheel (call settle() first). */
 async function drawn(page: Page): Promise<Drawn> {
   return page.evaluate(() => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    // Computed colour → 0–255 channels: rgb() and color(srgb …) exactly, anything else through a canvas.
+    // Computed color → 0–255 channels: rgb() and color(srgb …) exactly, anything else through a canvas.
     const rgb = (c: string): [number, number, number] | null => {
       if (!c || c === 'none' || c === 'transparent') return null;
       const n = (c.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number);
@@ -57,7 +57,7 @@ async function drawn(page: Page): Promise<Drawn> {
       const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
       return [r, g, b];
     };
-    // A custom property's value as a colour (the probe resolves var() chains and hex).
+    // A custom property's value as a color (the probe resolves var() chains and hex).
     const probe = document.createElement('span');
     document.body.append(probe);
     const resolve = (value: string) => {
@@ -79,7 +79,10 @@ async function drawn(page: Page): Promise<Drawn> {
         stroke: rgb(cs.stroke),
         dash: cs.strokeDasharray,
         strokeWidth: parseFloat(cs.strokeWidth) || 0,
-        children: [...n.children].map((c) => `${c.tagName.toLowerCase()}${c.getAttribute('data-el') ? `.${c.getAttribute('data-el')}` : ''}`),
+        // What is drawn: the category shape face (node shapes, off by default) takes no box while it is off.
+        children: [...n.children]
+          .filter((c) => getComputedStyle(c).display !== 'none')
+          .map((c) => `${c.tagName.toLowerCase()}${c.getAttribute('data-el') ? `.${c.getAttribute('data-el')}` : ''}`),
         face: { r: num(face, 'r'), rim: num(face, 'stroke-width'), cx: num(face, 'cx'), cy: num(face, 'cy') },
         icon: { x: num(icon, 'x'), y: num(icon, 'y'), w: num(icon, 'width'), h: num(icon, 'height') },
       };
@@ -92,7 +95,8 @@ async function drawn(page: Page): Promise<Drawn> {
     const legendEl = document.querySelector('[aria-label="Skill levels"]')!;
     const legend = {
       cat: resolve(getComputedStyle(legendEl).getPropertyValue('--cat')),
-      rows: [...legendEl.children].map((row) => {
+      // The level rows (the node-shapes row, with its own test, aside).
+      rows: [...legendEl.children].filter((row) => !row.matches('[data-legend="shapes"]')).map((row) => {
         const swatch = row.querySelector('[aria-hidden="true"]')!;
         const s = getComputedStyle(swatch);
         return {
@@ -105,7 +109,7 @@ async function drawn(page: Page): Promise<Drawn> {
         };
       }),
     };
-    // The page background: the colour the level mixes fade toward.
+    // The page background: the color the level mixes fade toward.
     const bg = resolve('var(--c-bg)');
     const ink = resolve('var(--c-text)');
     const lineMix = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mix-cat-line')) / 100 || 0;
@@ -120,12 +124,12 @@ function share(c: Rgb, cat: Rgb, bg: Rgb): number {
   return (c[k] - bg[k]) / (cat[k] - bg[k]);
 }
 
-/** Colour rounding of the browser: a mix may land a fraction of a channel step off. */
+/** Color rounding of the browser: a mix may land a fraction of a channel step off. */
 const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) <= tol;
-const sameColour = (a: Rgb, b: Rgb, tol = 0.6) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+const sameColor = (a: Rgb, b: Rgb, tol = 0.6) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 /** `s` of `a`, the rest `b` (color-mix in srgb). */
 const mix = (a: Rgb, b: Rgb, s: number): Rgb => [0, 1, 2].map((i) => a[i] * s + b[i] * (1 - s)) as Rgb;
-/** WCAG contrast of two colours. */
+/** WCAG contrast of two colors. */
 const contrast = (a: Rgb, b: Rgb) => {
   const lum = (c: Rgb) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
@@ -149,7 +153,7 @@ for (const theme of ['dark', 'light'] as const) {
     expect(d.nodes.map((n) => n.id).sort(), 'the wheel draws every skill of its categories').toEqual([...ids].sort());
     expect(new Set(d.nodes.map((n) => n.visual))).toEqual(new Set(LOOKS));
 
-    // Each look has one share of the category colour, the same on every node that wears it.
+    // Each look has one share of the category color, the same on every node that wears it.
     const shares = new Map<string, number[]>();
     for (const n of d.nodes) shares.set(n.visual, [...(shares.get(n.visual) ?? []), share(n.fill, n.cat, d.bg)]);
     const look = (v: string) => {
@@ -158,7 +162,7 @@ for (const theme of ['dark', 'light'] as const) {
       return s[0];
     };
     const [strong, middle, weak] = LOOKS.map(look);
-    expect(near(strong, 1), `the strongest look is the full category colour (share ${strong.toFixed(3)})`).toBe(true);
+    expect(near(strong, 1), `the strongest look is the full category color (share ${strong.toFixed(3)})`).toBe(true);
     expect(middle, 'the middle look is fainter than the strongest').toBeLessThan(strong - 0.1);
     expect(weak, 'the weakest look is fainter than the middle one').toBeLessThan(middle - 0.1);
     expect(weak, 'the weakest look still shows its category').toBeGreaterThan(0.05);
@@ -172,7 +176,7 @@ for (const theme of ['dark', 'light'] as const) {
       if (n.visual === 'l1') {
         if (!dashed || !(n.strokeWidth > 0) || !n.stroke) rings.push(`${n.id}: no dashed ring (${n.dash}, width ${n.strokeWidth})`);
         else if (theme === 'light') {
-          if (!sameColour(n.stroke, line(n.cat), 1)) rings.push(`${n.id}: the ring is not in the lines' ink`);
+          if (!sameColor(n.stroke, line(n.cat), 1)) rings.push(`${n.id}: the ring is not in the lines' ink`);
           else if (contrast(n.stroke, d.bg) < 3) rings.push(`${n.id}: the ring at ${contrast(n.stroke, d.bg).toFixed(2)}:1`);
         } else if (!(share(n.stroke, n.cat, d.bg) > weak)) rings.push(`${n.id}: the ring is fainter than the face`);
       } else if (n.stroke !== null || dashed) {
@@ -181,22 +185,22 @@ for (const theme of ['dark', 'light'] as const) {
     }
     expect(rings, 'rings').toEqual([]);
 
-    // A link is keyed by the node it leads to (data-i) and draws in that node's face colour; a stub
-    // leads into a tree's root and draws in the full category colour. In the light theme every line
-    // takes its category colour mixed toward the ink instead, at 3:1 or more.
+    // A link is keyed by the node it leads to (data-i) and draws in that node's face color; a stub
+    // leads into a tree's root and draws in the full category color. In the light theme every line
+    // takes its category color mixed toward the ink instead, at 3:1 or more.
     const byIndex = new Map(d.nodes.map((n) => [n.i, n]));
     expect(d.links, 'one link per node that is not a root').toHaveLength(d.nodes.length - roots);
     expect(d.stubs, 'one stub per tree').toHaveLength(roots);
     if (theme === 'light') {
       const badLinks = d.links
-        .filter((l) => !sameColour(l.stroke, line(byIndex.get(l.i)!.cat), 1) || contrast(l.stroke, d.bg) < 3)
+        .filter((l) => !sameColor(l.stroke, line(byIndex.get(l.i)!.cat), 1) || contrast(l.stroke, d.bg) < 3)
         .map((l) => `link to ${byIndex.get(l.i)!.id}`);
       expect(badLinks, 'light: every line in the ink, 3:1 or more').toEqual([]);
-      const badStubs = d.stubs.filter((s) => !sameColour(s.stroke, line(s.cat), 1) || contrast(s.stroke, d.bg) < 3);
+      const badStubs = d.stubs.filter((s) => !sameColor(s.stroke, line(s.cat), 1) || contrast(s.stroke, d.bg) < 3);
       expect(badStubs, 'light: every stub in the ink, 3:1 or more').toEqual([]);
     } else {
       const badLinks = d.links
-        .filter((l) => !sameColour(l.stroke, byIndex.get(l.i)!.fill))
+        .filter((l) => !sameColor(l.stroke, byIndex.get(l.i)!.fill))
         .map((l) => `link to ${byIndex.get(l.i)!.id} (${byIndex.get(l.i)!.visual})`);
       expect(badLinks, 'a link takes the look of the node it leads to').toEqual([]);
       expect(d.stubs.map((s) => share(s.stroke, s.cat, d.bg)).filter((s) => !near(s, 1))).toEqual([]);
@@ -211,7 +215,7 @@ for (const theme of ['dark', 'light'] as const) {
   });
 }
 
-test('a node draws only its hit area, face and icon; icons are centred and take one share of every node', async ({ page }) => {
+test('a node draws only its hit area, face and icon; icons are centered and take one share of every node', async ({ page }) => {
   await openApp(page);
   await settle(page);
   const d = await drawn(page);
@@ -219,12 +223,12 @@ test('a node draws only its hit area, face and icon; icons are centred and take 
   expect(new Set(d.nodes.map((n) => n.children.join(' ')))).toEqual(new Set(['circle.hit circle use']));
   const iconShares = new Set<string>();
   for (const n of d.nodes) {
-    // The face is centred on the node; its outer edge (the ring's outer edge when it has one) is the node's size.
+    // The face is centered on the node; its outer edge (the ring's outer edge when it has one) is the node's size.
     const size = 2 * n.face.r + n.face.rim;
     expect([n.face.cx, n.face.cy], n.id).toEqual([0, 0]);
     expect(n.icon.w, `${n.id}: square icon`).toBeCloseTo(n.icon.h, 3);
-    expect(n.icon.x + n.icon.w / 2, `${n.id}: icon centre x`).toBeCloseTo(0, 3);
-    expect(n.icon.y + n.icon.h / 2, `${n.id}: icon centre y`).toBeCloseTo(0, 3);
+    expect(n.icon.x + n.icon.w / 2, `${n.id}: icon center x`).toBeCloseTo(0, 3);
+    expect(n.icon.y + n.icon.h / 2, `${n.id}: icon center y`).toBeCloseTo(0, 3);
     expect(n.icon.w, `${n.id}: icon inside the node`).toBeLessThan(size);
     iconShares.add((n.icon.w / size).toFixed(3));
   }

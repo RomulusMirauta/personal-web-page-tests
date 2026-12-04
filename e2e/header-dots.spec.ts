@@ -83,7 +83,7 @@ test.describe('header dots', () => {
     }
   });
 
-  test('at rest the dots form one evenly spaced row, centred over the title and clear of it', async ({ page }) => {
+  test('at rest the dots form one evenly spaced row, centered over the title and clear of it', async ({ page }) => {
     await openApp(page);
     await settle(page);
     const { boxes, title } = await page.evaluate(() => ({
@@ -97,8 +97,8 @@ test.describe('header dots', () => {
     const step = cx[1] - cx[0];
     expect(step).toBeGreaterThan(0);
     for (let i = 1; i < cx.length; i++) expect(Math.abs(cx[i] - cx[i - 1] - step), `even spacing at dot ${i + 1}`).toBeLessThanOrEqual(0.5);
-    const rowCentre = (cx[0] + cx.at(-1)!) / 2;
-    expect(Math.abs(rowCentre - (title.left + title.right) / 2), 'row centred over the title').toBeLessThanOrEqual(1);
+    const rowCenter = (cx[0] + cx.at(-1)!) / 2;
+    expect(Math.abs(rowCenter - (title.left + title.right) / 2), 'row centered over the title').toBeLessThanOrEqual(1);
     expect(Math.max(...boxes.map((b) => b.bottom)), 'the row ends above the title').toBeLessThanOrEqual(title.top + 0.5);
   });
 
@@ -145,34 +145,34 @@ test.describe('header dots', () => {
     expect(read).toEqual(names.map((name) => ({ role: 'button', name, description: '' })));
   });
 
-  test('under forced colours every dot paints, the current one in Highlight', { tag: '@a11y' }, async ({ page }) => {
+  test('under forced colors every dot paints, the current one in Highlight', { tag: '@a11y' }, async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     for (const theme of ['dark', 'light'] as const) {
       await openApp(page, { theme });
       await settle(page);
-      const { dots: centres, colours } = await page.evaluate(() => {
+      const { dots: centers, colors } = await page.evaluate(() => {
         const rgba = (c: string) => {
           const [r, g, b, a = 1] = (c.match(/[\d.]+/g) ?? []).map(Number);
           return [r, g, b, a];
         };
-        // Resolved where the dots are drawn (their colour scheme picks the palette's side).
+        // Resolved where the dots are drawn (their color scheme picks the palette's side).
         const probe = document.createElement('span');
         document.querySelector('header[data-hud] ol li')!.append(probe);
         const system = (c: string) => {
           probe.style.color = c;
           return rgba(getComputedStyle(probe).color);
         };
-        // A system colour may resolve translucent: Linux Chromium's forced-colours Highlight is
+        // A system color may resolve translucent: Linux Chromium's forced-colors Highlight is
         // rgba(0, 230, 255, 0.8), painted over Canvas. Windows' palette is opaque.
         const canvas = system('Canvas').slice(0, 3);
         const painted = (c: string) => {
           const [r, g, b, a] = system(c);
           return [r, g, b].map((v, k) => Math.round(v * a + canvas[k] * (1 - a)));
         };
-        const colours = { text: painted('CanvasText'), highlight: painted('Highlight') };
+        const colors = { text: painted('CanvasText'), highlight: painted('Highlight') };
         probe.remove();
         return {
-          colours,
+          colors,
           dots: [...document.querySelectorAll('header[data-hud] ol li')].map((li) => {
             const r = li.getBoundingClientRect();
             return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, active: li.hasAttribute('data-active') };
@@ -185,9 +185,9 @@ test.describe('header dots', () => {
         return [shot.data[i], shot.data[i + 1], shot.data[i + 2]];
       };
       const near = (a: number[], b: number[]) => a.every((v, k) => Math.abs(v - b[k]) <= 8);
-      for (const [i, dot] of centres.entries()) {
+      for (const [i, dot] of centers.entries()) {
         const fill = px(dot.x, dot.y);
-        expect(near(fill, dot.active ? colours.highlight : colours.text), `${theme}: dot ${i + 1} fill ${fill}`).toBe(true);
+        expect(near(fill, dot.active ? colors.highlight : colors.text), `${theme}: dot ${i + 1} fill ${fill}`).toBe(true);
       }
     }
   });

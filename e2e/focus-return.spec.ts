@@ -18,7 +18,7 @@ const CHIPS = 'main a[href^="#/skills/"]';
 const MIN_ALPHA = 0.75;
 
 /**
- * The focused element's place in its scroll area: the edge fade's opacity at its centre (1: no
+ * The focused element's place in its scroll area: the edge fade's opacity at its center (1: no
  * fade). The fade heights are read from the area's own CSS custom properties.
  */
 const focusInArea = (page: Page) =>
@@ -177,8 +177,9 @@ test.describe('a chip that "+N" revealed: focus comes back to its own entry', { 
 test.describe('only a close gives the chip focus back: a link followed out of the skill is a detour', { tag: '@a11y' }, () => {
   test(`Experience, ${LAPTOP.width}×${LAPTOP.height}: the employer chip leaves focus to the tab; Back and Esc then return to the chip`, async ({ page }) => {
     await openScreen(page, 'experience', LAPTOP);
-    // A chip a few entries down the timeline (its skill's panel names the employers that used it).
-    const entries = page.locator('main ol').first().locator(':scope > li');
+    // A chip of the third Work entry, across both columns (its skill's panel names the employers that used it). The
+    // first column ends in view and keeps no fade (app 4362); the third entry starts the column that goes on.
+    const entries = page.locator('main [data-columns] li[data-entry]');
     const chip = entries.nth(Math.min(2, (await entries.count()) - 1)).locator(CHIPS.replace('main ', '')).first();
     await chip.focus();
     const opened = (await focusedChip(page))!;

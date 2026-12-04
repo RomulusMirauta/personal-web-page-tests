@@ -51,7 +51,8 @@ reload, search the page or go back.
 
 **Fix.** Only plain keys skip the intro; any key combined with Ctrl, Alt or Meta is left to the browser.
 
-**Kept fixed by.** The intro specs ("any key skips it while the hint shows over the empty box").
+**Kept fixed by.** The intro specs ("any key skips it while the hint shows over the empty box"), and the same rule
+elsewhere: `lock-screen.spec.ts` checks that F2 is left to the browser.
 
 **Lesson.** "Any key" never means *any* key. Browser and assistive-technology shortcuts belong to the visitor.
 

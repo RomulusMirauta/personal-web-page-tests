@@ -47,7 +47,7 @@ const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', a
 
 const xy = (p: { x: number; y: number }): [number, number] => [p.x, p.y];
 
-/** The ring on screen (CSS px): its centre and the middle of its band. */
+/** The ring on screen (CSS px): its center and the middle of its band. */
 async function ringOnScreen(page: Page): Promise<{ cx: number; cy: number; r: number }> {
   return page.evaluate(() => {
     const g = window.__wheel!.geometry();
@@ -119,19 +119,19 @@ const overlap = (a: Rect, b: Rect) =>
 const distance = (x: number, y: number, r: Rect) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
 
 /**
- * WCAG 2.5.8: a target is at least 24×24 CSS px, or a 24 px circle centred on it intersects no
+ * WCAG 2.5.8: a target is at least 24×24 CSS px, or a 24 px circle centered on it intersects no
  * other target and no other undersized target's circle (the spacing exception).
  */
 function targetSizeFailures(controls: { name: string; rect: Rect }[]): string[] {
   const small = (r: Rect) => r.width < MIN_TARGET - 0.5 || r.height < MIN_TARGET - 0.5;
-  const centre = (r: Rect) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+  const center = (r: Rect) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
   const out: string[] = [];
   for (const c of controls) {
     if (!small(c.rect)) continue;
-    const a = centre(c.rect);
+    const a = center(c.rect);
     for (const o of controls) {
       if (o === c || overlap(o.rect, c.rect) === o.rect.width * o.rect.height) continue;
-      const b = centre(o.rect);
+      const b = center(o.rect);
       const clash = small(o.rect) ? Math.hypot(a.x - b.x, a.y - b.y) < MIN_TARGET : distance(a.x, a.y, o.rect) < MIN_TARGET / 2;
       if (clash) out.push(`"${c.name}" (${c.rect.width.toFixed(1)}×${c.rect.height.toFixed(1)} px) is too close to "${o.name}"`);
     }

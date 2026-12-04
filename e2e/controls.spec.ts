@@ -31,7 +31,7 @@ const smallestText = (page: Page, selector: string) =>
   }, selector);
 
 /**
- * What would be cut off or run into its neighbour: a sideways overflow of the panel or the page, a
+ * What would be cut off or run into its neighbor: a sideways overflow of the panel or the page, a
  * cap outside its row's key cell (either side: the caps are right-aligned), a label wider than its own.
  */
 const clipping = (page: Page) =>
@@ -170,7 +170,7 @@ test.describe('Controls screen (? / F1)', () => {
     await expect(menuTrigger(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through', async ({ page }) => {
+  test('F1 opens and closes it and never reaches the browser (no help page); other F-keys pass through (F2 too: no lock key since 4354, lock-screen.spec)', async ({ page }) => {
     await openApp(page);
     await page.evaluate(() => {
       const seen: Record<string, boolean> = {};
@@ -181,9 +181,9 @@ test.describe('Controls screen (? / F1)', () => {
     await expect(dialog(page)).toBeVisible();
     await page.keyboard.press('F1');
     await expect(dialog(page)).toHaveCount(0);
-    await page.keyboard.press('F2');
+    await page.keyboard.press('F3');
     const prevented = await page.evaluate(() => (window as unknown as { __prevented: Record<string, boolean> }).__prevented);
-    expect(prevented).toEqual({ F1: true, F2: false });
+    expect(prevented).toEqual({ F1: true, F3: false });
     expect(page.context().pages()).toHaveLength(1);
   });
 
@@ -236,8 +236,8 @@ test.describe('Controls screen (? / F1)', () => {
   test('small windows (640×360, 600×900): fewer columns at the text floors, nothing cut off; where it scrolls, the wheel scrolls the panel itself, nothing behind it', async ({ page }) => {
     for (const { scrolls, ...viewport } of [
       { width: 640, height: 360, scrolls: true },
-      // Portrait: two columns fit it whole.
-      { width: 600, height: 900, scrolls: false },
+      // Portrait: two columns; since app 4359 (a row per Accessibility key, the Profile and Experience keys) it scrolls there too.
+      { width: 600, height: 900, scrolls: true },
     ]) {
       const tag = `${viewport.width}×${viewport.height}`;
       await page.setViewportSize(viewport);
@@ -246,7 +246,11 @@ test.describe('Controls screen (? / F1)', () => {
       await expect(dialog(page)).toBeVisible();
       await finishAnimations(page);
       const before = await where(page);
-      const overflow = await dialog(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+      // The scroller: on the stage the sheet's own area, filling the window the panel itself.
+      const overflow = await dialog(page).evaluate((el) => {
+        const a = el.querySelector<HTMLElement>('[data-scroll]') ?? el;
+        return a.scrollHeight - a.clientHeight;
+      });
       if (scrolls) expect(overflow, tag).toBeGreaterThan(50);
       else expect(overflow, tag).toBeLessThanOrEqual(1);
       // Its text floors take fewer columns here, not a sideways overflow.
@@ -258,7 +262,7 @@ test.describe('Controls screen (? / F1)', () => {
       const box = (await dialog(page).boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(0, 240);
-      await expect.poll(() => dialog(page).evaluate((el) => el.scrollTop), tag).toBeGreaterThan(0);
+      await expect.poll(() => dialog(page).evaluate((el) => (el.querySelector<HTMLElement>('[data-scroll]') ?? el).scrollTop), tag).toBeGreaterThan(0);
       expect(await where(page), tag).toEqual(before);
     }
   });
@@ -282,7 +286,7 @@ test.describe('Controls screen (? / F1)', () => {
         const rows = [...el.querySelectorAll('[data-row]')].map((row) => row.getBoundingClientRect());
         return {
           box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
-          overflowY: el.scrollHeight - el.clientHeight,
+          overflowY: Math.max(el.scrollHeight - el.clientHeight, ...[...el.querySelectorAll<HTMLElement>('[data-scroll]')].map((a) => a.scrollHeight - a.clientHeight)),
           rowsOutside: rows.filter((b) => b.left < r.left || b.right > r.right).length,
           rows: rows.length,
           caps: el.querySelectorAll('dt kbd').length,
@@ -295,8 +299,9 @@ test.describe('Controls screen (? / F1)', () => {
       expect(m.box.bottom, tag).toBeLessThanOrEqual(viewport.height);
       expect(await clipping(page), tag).toEqual(NO_CLIPPING);
       expect(m.rowsOutside, tag).toBe(0);
-      // Everything fits without scrolling at these sizes (it would scroll inside, not clip, if not).
-      expect(m.overflowY, tag).toBeLessThanOrEqual(1);
+      // Everything fits without scrolling from 1280×720 up. At 1024×768 the text floors make the sheet (a row per
+      // Accessibility key, app 4359) taller than the stage: it scrolls inside the panel, never clips.
+      if (viewport.width >= 1280) expect(m.overflowY, tag).toBeLessThanOrEqual(1);
       expect(m.rows, tag).toBeGreaterThan(0);
       expect(m.caps, tag).toBeGreaterThanOrEqual(m.rows);
       // A 12 px floor for every text, the key caps included, also on smaller windows.
@@ -365,11 +370,17 @@ test.describe('Controls screen (? / F1)', () => {
     expect((await state(page)).uiHidden).toBe(true);
   });
 
-  test('the Display options menu has a Controls row (last): it opens the screen, and focus comes back to the trigger', async ({ page }) => {
+  test('the Display options menu has a Controls row (after Sound and View full CV): it opens the screen, and focus comes back to the trigger', async ({ page }) => {
     await openApp(page);
     await menuTrigger(page).click();
     const rows = page.getByRole('list', { name: 'Display options' }).getByRole('listitem');
-    await expect(rows.last()).toContainText('Controls');
+    // The actions come last, under a heavier rule: View full CV, Controls, Lock screen, Hide interface, Reset settings.
+    const names = await page
+      .getByRole('list', { name: 'Display options' })
+      .locator(':scope > li')
+      .evaluateAll((lis) => lis.map((li) => li.querySelector(':scope > * > span')?.textContent ?? ''));
+    expect(names.indexOf('Controls'), 'right after View full CV').toBe(names.indexOf('View full CV') + 1);
+    await expect(rows.last()).toContainText('Reset settings');
     await page.getByRole('button', { name: 'Controls' }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(menuTrigger(page)).toHaveAttribute('aria-expanded', 'false');

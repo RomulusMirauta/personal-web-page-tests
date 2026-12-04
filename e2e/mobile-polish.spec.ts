@@ -6,7 +6,7 @@ import type { Action } from './support/types';
 /**
  * What a phone shows besides the wheel: the footer's hint strip (touch keeps only what a tap can
  * use, never an empty list), the detail panel above it, the screens' tiles and cards, the Profile's
- * centre text inside its ring, and the strip and the call-to-action box never painted over one
+ * center text inside its ring, and the strip and the call-to-action box never painted over one
  * another while they swap places.
  */
 
@@ -77,12 +77,12 @@ function emptyLists(snapshot: string): string[] {
 const rectOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().toJSON() as Rect);
 
 /**
- * The Profile's centre block (runs in the page): how far its shown text and icons stay inside the
+ * The Profile's center block (runs in the page): how far its shown text and icons stay inside the
  * ring's central disc (CSS px, positive = inside), the text it shows, its smallest shown line (CSS
  * px), the fit it chose and each line's box width (a line the fit leaves out is clipped to a 1 px
  * box, still read by screen readers).
  */
-function centreBlock() {
+function centerBlock() {
   const region = document.querySelector('section[aria-label="Profile"]')!;
   const chart = region.querySelector('svg[viewBox]')!;
   const disc = chart.querySelector('circle')!.getBoundingClientRect();
@@ -127,14 +127,14 @@ function centreBlock() {
 /** The name the player card shows (read from the page: no hard-coded personal content). */
 const cardName = (page: Page) => page.locator('[data-card-panel] > :first-child').evaluate((el) => (el.textContent ?? '').trim());
 
-/** The Profile centre's checks on a phone: inside its disc, the name shown. */
-async function expectCentreFits(page: Page, at: string): Promise<void> {
+/** The Profile center's checks on a phone: inside its disc, the name shown. */
+async function expectCenterFits(page: Page, at: string): Promise<void> {
   await go(page, { t: 'tab/set', screen: 'profile' });
-  const centre = await page.evaluate(centreBlock);
-  const what = `${at}, fit ${centre.fit}: "${centre.text}"`;
-  expect(centre.clear, `centre text inside the ring's disc, ${what}`).toBeGreaterThanOrEqual(0);
-  expect(centre.lines, what).toBeGreaterThanOrEqual(2);
-  expect(centre.text, what).toContain(await cardName(page));
+  const center = await page.evaluate(centerBlock);
+  const what = `${at}, fit ${center.fit}: "${center.text}"`;
+  expect(center.clear, `center text inside the ring's disc, ${what}`).toBeGreaterThanOrEqual(0);
+  expect(center.lines, what).toBeGreaterThanOrEqual(2);
+  expect(center.text, what).toContain(await cardName(page));
 }
 
 /** The Experience band under the player card never lies under the unfolded card. */
@@ -222,11 +222,11 @@ test.describe('touch polish', { tag: '@mobile' }, () => {
     for (const l of lines) expect(l.sw, `"${l.text}" is cut`).toBeLessThanOrEqual(l.cw);
   });
 
-  test('the unfolded card never covers the Experience band; the Profile centre text stays inside its ring', async ({ page }) => {
+  test('the unfolded card never covers the Experience band; the Profile center text stays inside its ring', async ({ page }) => {
     await openApp(page);
     const vp = page.viewportSize()!;
     await expectCardClearOfExperience(page, `${vp.width}×${vp.height}`);
-    await expectCentreFits(page, `${vp.width}×${vp.height}`);
+    await expectCenterFits(page, `${vp.width}×${vp.height}`);
   });
 
   for (const viewport of OTHER_TOUCH) {
@@ -235,7 +235,7 @@ test.describe('touch polish', { tag: '@mobile' }, () => {
       const page = await context.newPage();
       await openApp(page);
       await expectCardClearOfExperience(page, `${viewport.width}×${viewport.height}`);
-      await expectCentreFits(page, `${viewport.width}×${viewport.height}`);
+      await expectCenterFits(page, `${viewport.width}×${viewport.height}`);
       await context.close();
     });
   }
@@ -372,7 +372,7 @@ test.describe('portrait window with a mouse and keyboard', () => {
   });
 });
 
-/** Laptops and tablets show the Profile's centre block whole: no line left out, inside the ring. */
+/** Laptops and tablets show the Profile's center block whole: no line left out, inside the ring. */
 const LAPTOPS = [
   { width: 1920, height: 1080 },
   { width: 1366, height: 768 },
@@ -380,18 +380,18 @@ const LAPTOPS = [
   { width: 1024, height: 768 },
 ];
 
-test.describe('Profile centre on laptops', () => {
+test.describe('Profile center on laptops', () => {
   for (const viewport of LAPTOPS) {
     test(`every line shows, inside the ring (${viewport.width}×${viewport.height})`, async ({ browser }) => {
       const context = await newContext(browser, { viewport });
       const page = await context.newPage();
       await openApp(page);
       await go(page, { t: 'tab/set', screen: 'profile' });
-      const centre = await page.evaluate(centreBlock);
-      expect(centre.fit).toBe('full');
-      for (const [i, w] of centre.widths.entries()) expect(w, `line ${i} shown`).toBeGreaterThan(1);
-      expect(centre.clear, `inside the ring's disc: "${centre.text}"`).toBeGreaterThanOrEqual(0);
-      expect(centre.text).toContain(await cardName(page));
+      const center = await page.evaluate(centerBlock);
+      expect(center.fit).toBe('full');
+      for (const [i, w] of center.widths.entries()) expect(w, `line ${i} shown`).toBeGreaterThan(1);
+      expect(center.clear, `inside the ring's disc: "${center.text}"`).toBeGreaterThanOrEqual(0);
+      expect(center.text).toContain(await cardName(page));
       await context.close();
     });
   }

@@ -38,27 +38,14 @@ async function mainNames(page: Page): Promise<AxRow[]> {
 
 /** Words in capitals that the DOM spells otherwise: capitals added by CSS (acronyms are written in capitals). */
 async function shouted(page: Page, rows: AxRow[]): Promise<string[]> {
-  const text = await page.evaluate(() => document.querySelector('main')!.textContent ?? '');
+  // The DOM's own spelling: the text and the names authored in attributes (aria-label: Profile's skill tiles are
+  // buttons named "<skill>, <category>, <level>" whose titles carry acronyms such as E2E or SQL).
+  const text = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    return [main.textContent ?? '', ...[...main.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label'))].join(' ');
+  });
   return rows.flatMap((r) => (r.name.match(/\b[A-Z][A-Z0-9]{2,}\b/g) ?? []).filter((w) => !text.includes(w)).map((w) => `${r.role} "${r.name}": ${w}`));
 }
-
-/**
- * Known issue in the current production release: the Contact screen's links and labels are read in
- * capitals (fixed in the app's next release; this list goes away with it).
- */
-const KNOWN_SHOUTED: Record<string, string[]> = {
-  contact: [
-    'link "EMAIL ME": EMAIL',
-    'link "MESSAGE ON LINKEDIN (opens in a new tab)": MESSAGE',
-    'link "MESSAGE ON LINKEDIN (opens in a new tab)": LINKEDIN',
-    'link "SAVE VCARD": SAVE',
-    'link "SAVE VCARD": VCARD',
-    'link "PRINTABLE CV": PRINTABLE',
-    'term "ROLES": ROLES',
-    'term "WORK": WORK',
-    'term "BASED IN": BASED',
-  ],
-};
 
 test.describe('names Chromium reads on the screens', { tag: '@a11y' }, () => {
   test('every screen: names in <main> are in sentence case', async ({ page }) => {
@@ -74,10 +61,9 @@ test.describe('names Chromium reads on the screens', { tag: '@a11y' }, () => {
       const words = await shouted(page, rows);
       if (words.length) found[screen] = words;
     }
-    // Every screen is read before the check, so a failure lists all of them at once. The one known
-    // production issue is pinned word for word: any new shouted name, or the fix landing, fails the
-    // check (then drop KNOWN_SHOUTED).
-    expect(found, 'screen → words Chromium reads in capitals').toEqual(KNOWN_SHOUTED);
+    // Every screen is read before the check, so a failure lists all of them at once. (The Contact
+    // screen's capitals, a known issue until 4353, are fixed since 4355.)
+    expect(found, 'screen → words Chromium reads in capitals').toEqual({});
   });
 
   test('project links name their action and target, and say they open a new tab', async ({ page }) => {

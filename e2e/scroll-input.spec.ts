@@ -95,7 +95,7 @@ async function openAt(page: Page, rate: number): Promise<{ x: number; y: number 
   // The engine's clock back on real frames: the wheel input below runs in real time.
   await page.evaluate(() => window.__wheel!.manual(false));
   if (rate > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate });
-  // The ring's centre, on screen.
+  // The ring's center, on screen.
   return page.evaluate(() => {
     const g = window.__wheel!.geometry();
     const m = (document.querySelector('svg[data-active]') as SVGSVGElement).getScreenCTM()!;

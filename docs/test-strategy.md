@@ -1,106 +1,72 @@
-# Test strategy
+# Test strategy (one page)
 
-This document describes how the portfolio app is tested and where this repository fits in. The app is a
-static web app (Next.js static export, React, TypeScript, a three.js background in a Web Worker). It has no
-backend, so the risk is in what the browser does: animation, input, focus, layout across devices,
-accessibility, print, and what the build ships.
+**Product.** A portfolio app: a static web app (Next.js static export, React, TypeScript, a three.js background in a
+Web Worker), animated and keyboard-first, with a printable no-JavaScript `/cv/` page. No backend, so the risk is in
+what the browser does and in what the build ships.
 
-## 1. Risks first
+**Scope of this repository.** The black-box E2E layer, run against a deployed URL (production by default) with no
+application code. Out of scope here: unit/component tests (they import the source), pixel baselines and GPU tests
+(they need a fixed rendering environment) and the build-level verification gates. Those live in the app's private repo.
 
-| Risk | Why it matters | Where it is caught |
+## Risks, and where each is caught
+
+| Risk | Caught by |
+|---|---|
+| A visitor gets stuck (keyboard, pointer, touch, Back) | reducer and key-map unit tests; E2E `keyboard`, `history`, `back-stays`, `mobile` |
+| Focus lost or trapped | `focus-order`, `focus-return`, `menu`, `controls` |
+| Accessibility regression (WCAG 2.2 AA is a requirement) | axe on every view and theme (`a11y`, `a11y-matrix`) plus contrast, target size, text spacing, zoom, reduced motion |
+| Layout breaks on a device the author does not own | relational layout checks at many viewports and zoom levels (`fit`, `screens-fit`, `common-line`, `text-floors`, `mobile*`) |
+| The content recruiters read is wrong or missing | `contact-open-to-work`, `profile`, `timeline-content`, `in-numbers`, `education-dates`, `lab-projects-figures`, `structured-data` |
+| Janky or wrong animation | motion and frame-time gates (private harness) |
+| Something ships that must not (personal data, third-party assets, weak CSP) | `privacy`, `csp`; build-output scan (private) |
+| `/cv/` fails without JS or in print | `cv`, `cv-nojs`, `cv-print` |
+
+## Pyramid
+
+1. **Unit and component tests** (Vitest, ~1,730): layout maths, state and URL routes, key map, content schemas,
+   components in jsdom. Fast and exhaustive.
+2. **E2E** (Playwright, ~1,000 on the static build; this repo ports most of them to a black-box suite).
+3. **9 verification gates**: build, geometry, background, motion, smoothness, accessibility, Lighthouse,
+   legal/privacy, content. The harness is checked with **planted defects** to prove each gate can fail.
+
+## Tiers and CI
+
+| Tier | When | What |
 |---|---|---|
-| A visitor cannot navigate (keyboard, pointer, touch, Back) | the app is the CV; a dead end loses the reader | unit tests of the state reducer and key map; E2E journeys (`keyboard`, `history`, `back-stays`, `mobile`) |
-| Focus gets lost or trapped | keyboard and screen-reader users | E2E `focus-order`, `focus-return`, `menu`, `controls` |
-| Accessibility regressions | WCAG 2.2 AA is a requirement, not a goal | axe on every view, in every theme and key mode (`a11y`, `a11y-matrix`), plus targeted checks: contrast, target size, text spacing, reduced motion, forced colours |
-| Layout breaks on a device the author does not own | recruiters open links on phones and small laptops | relational layout checks at many viewports (`fit`, `screens-fit`, `text-floors`, `mobile*`) |
-| The page janks or animates wrongly | the animation is the product's character | motion and smoothness gates in the private harness (frame-time budgets, CPU throttling) |
-| Something ships that must not | personal data, third-party assets, a weakened CSP | privacy and CSP specs here; build-output scan in the private harness |
-| `/cv/` fails without JavaScript or in print | ATS crawlers, printing, slow devices | `cv`, `cv-nojs`, `cv-print` |
+| Commit | every push and pull request | typecheck, unit tests of the suite's helpers, `@smoke` + `@critical` |
+| Nightly | daily 05:17 UTC (and on demand) | the full suite against production, 4 shards, one merged HTML report, **published on GitHub Pages** with a `last-run.json` summary |
+| Release (private repo) | before a production deploy | full unit + E2E suites and the 9 gates |
 
-## 2. The pyramid
+Tags: `@smoke`, `@critical`, `@a11y`, `@mobile`, `@all-devices`. Two projects: desktop Chromium 1920×1080 and a phone
+viewport of 411×776 (what a real phone browser leaves for the page, not the full screen). The workflow token is
+read-only; only the publishing job may write to Pages.
 
-- **~1,350 unit and component tests (Vitest).** Layout maths, the state reducer and URL routes, the key map,
-  content validation (strict schemas, the privacy pattern), components in jsdom. Fast and exhaustive.
-- **~650 E2E test runs (Playwright)** on the static build, most of which this repository ports to a black-box suite
-  that runs against production.
-- **9 verification gates**, which check whole-build properties: two reproducible builds, layout geometry,
-  background brightness, motion curves, frame-time smoothness, accessibility, Lighthouse (median of 3),
-  legal/privacy scan of the output, and content coverage. The harness is self-tested with **planted
-  defects**: it must fail on a build that is deliberately broken in a known way (a jump in an animation,
-  linear easing, noise, jank, a console error), which proves the gates can actually fail.
+## Testability and flake policy
 
-## 3. CI tiers (deployment pipeline)
+- The production build exposes a test-hook API only with `?test=1`: app state, intents, and a **manual animation
+  clock**, so a test runs a transition to its end in one call. Tests wait on state, never on time.
+- Roles and accessible names first; content read from the live page, and pinned only where it is the point (the roles
+  and work terms on Contact, the In numbers tiles, the job texts); layout asserted by **relations** (inside
+  the viewport, no overlap, ≥ 12 px text, ≥ 24 px targets), not pixels.
+- A new or changed spec must pass `--repeat-each=3` on 8 workers. Locally a failure is a failure; CI retries once and
+  reports the retry as **flaky**. A flaky test is fixed or removed, never left in place.
+- A real bug the suite finds before the app fixes it is pinned word for word as a **known issue** (annotated in the
+  report): anything else still fails, and so does the fix landing, so the pin leaves with the fix.
+- Traces, screenshots and videos are kept for failures. The public nightly report keeps screenshots and videos and drops
+  traces.
 
-| Stage | Trigger | What runs | Budget |
-|---|---|---|---|
-| Commit | every push / PR | typecheck, unit tests, `@smoke` + `@critical` E2E | minutes |
-| Acceptance | before a production deploy | full unit + E2E suite, all CPU threads | tens of minutes |
-| Quality gates | before a release | the 9 gates (a11y, Lighthouse, smoothness, legal/privacy …) | longer |
-| Production monitoring | daily schedule (this repo) | full black-box suite against the live URL, sharded | ~5 min |
+## Accessibility, privacy and security checks
 
-In this repository `.github/workflows/e2e.yml` implements the commit tier (smoke + critical on push/PR) and
-the daily production run (the full suite on 4 shards, merged into one HTML report, optionally published to
-GitHub Pages). The workflow token is read-only (`permissions: contents: read`).
+- **Accessibility:** axe-core with WCAG 2.0–2.2 A/AA tags on every screen, both themes, both key modes, laptop sizes;
+  serious and critical findings fail, including results axe leaves for review; key rules must actually run; known
+  findings sit in an allow-list that fails once they disappear. Beyond axe: focus order and return, visible focus,
+  names vs labels, the browser's accessibility tree, computed contrast, text spacing, forced colors, reduced motion,
+  400 % zoom reflow.
+- **Privacy:** a phone-number pattern with an adversarial corpus (built from zero digits at runtime, so no number is
+  ever written into the repo); one business number allowed, known by its SHA-256 only. Checked in visible text, HTML,
+  JSON-LD and the vCard. Analytics hosts are blocked in every test so runs never count as visits.
+- **Security:** the live Content-Security-Policy (`default-src 'self'`, `object-src 'none'`, no `unsafe-eval`, framing
+  denied, only expected hosts) and no policy violation while every screen is used.
 
-## 4. Making an animated app testable
-
-The app animates nearly every state change, which is the classic source of flaky E2E tests. Instead of
-sleeps and retries, the app was built to be testable:
-
-- **A test-hook API in the production build**, installed only with `?test=1`. It exposes the app state
-  (`__site.getState()`), lets a test dispatch the same intents keys and pointers produce, and exposes the
-  animation engine's clock (`__wheel.manual()`, `settle()`). A test can freeze time, run every running
-  transition to its end in one call, then assert on a resting page. The build under test is the build
-  that is deployed; there is no special test build.
-- **Deterministic flags**: a fixed random seed for the procedural background, a static poster instead of
-  the live 3D scene, the intro skipped, sound and custom cursor off.
-- **Wait on state, not on time.** `expect.poll` on app state and web-first assertions. The few fixed waits
-  left are input timing under test (e.g. two key presses 50 ms apart) or short negative windows ("this key
-  must *not* do anything"), each commented.
-- **URL settling**: the app writes its route to the URL and repairs a write the framework router reverts,
-  so tests wait until the hash *holds still* on the expected value instead of reading it once.
-
-## 5. Selectors and content robustness
-
-- Roles and accessible names first (`getByRole`), a few data attributes second, kept in one place
-  (`e2e/support/app.ts`).
-- Nothing content-specific is hard-coded: the section order comes from the header, categories and skills
-  from the app state, skill titles from the page. The suite survives a content update.
-- Layout checks assert **relations**, not pixels: inside the viewport, no overlap, text above a 12 px
-  floor, targets of at least 24 px (WCAG 2.5.8), a centred title, a line that does not end on a separator.
-  Pixel-exact screenshot baselines exist in the private suite only, where the rendering environment is fixed.
-
-## 6. Accessibility
-
-- axe-core with WCAG 2.0/2.1/2.2 A and AA tags on every view: each screen, both wheels, a category's
-  detail view, hover, menus, the intro, `/cv/`. Serious and critical results fail the test, including
-  results axe leaves for review. Key rules must actually run (a rule that silently stops running would hide
-  a regression). Known findings live in an allow-list that fails once the finding disappears.
-- The same scan across the light and dark themes, keyboard-hint modes and laptop sizes (`a11y-matrix`).
-- Beyond axe: focus order and focus return after every close, visible focus, accessible names vs visible
-  labels, Chromium's own accessibility tree (over CDP), contrast computed from the rendered colours, text
-  spacing (WCAG 1.4.12), forced colours, reduced motion, high zoom levels.
-
-## 7. Privacy and security
-
-- A **phone-number pattern** with an adversarial corpus (`unit/phone-pattern.spec.ts`): every spelling
-  people use must match, and look-alikes in minified code and SVG path data must not. Every sample is
-  built from zero digits at runtime, so no number is ever written into the repository.
-- `privacy.spec.ts` applies it to the visible text, HTML, JSON-LD and vCard of every public page.
-- `csp.spec.ts` checks the live Content-Security-Policy (header and meta): `default-src 'self'`,
-  `object-src 'none'`, no `unsafe-eval`, only the expected analytics hosts, framing denied, and no
-  policy violation while a visitor uses every screen.
-
-## 8. Flakiness policy
-
-- A new or changed spec must pass `--repeat-each=3` on 8 parallel workers before it is merged.
-- Locally a failure is a failure (no retries). CI retries once, and the retry is reported as flaky.
-- Traces, screenshots and videos are kept for every failure (`retain-on-failure`) and land in the HTML report.
-- A flaky test is fixed or removed, never left in place.
-
-## 9. What is not in this repository, and why
-
-- Unit and component tests: they import the application's source.
-- Pixel-baseline screenshot tests and GPU (WebGL) tests: they need a fixed rendering environment.
-- The verification harness (motion, geometry and smoothness gates): it needs the build output and the
-  design specification, which stay private.
+See [case-studies.md](case-studies.md) for bugs these checks found, and [bug-reports/](bug-reports/) for the
+report format.

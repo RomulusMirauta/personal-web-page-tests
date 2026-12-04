@@ -33,23 +33,26 @@ const frames = (page: Page) => page.evaluate(() => new Promise<void>((r) => requ
 
 test.describe('pointer devices: the footer’s Scroll hint is the one cue', () => {
   for (const [w, h, what] of [
-    [1366, 768, 'a laptop'],
+    // From 1280 px up the Work columns stand on the common bottom line with their own Scroll for more (app 4362).
+    [1024, 768, 'a small laptop'],
     [640, 360, '1920×1080 at 300 % zoom'],
     [480, 270, '1920×1080 at 400 % zoom'],
   ] as const) {
     test(`Experience on ${what} (${w}×${h}): the timeline’s edge fades, no in-content cue`, async ({ browser }) => {
       const page = await openSized(browser, w, h);
       await showTab(page, 'experience');
+      // Every job open (W): collapsed, the jobs are cut to fit and may not scroll at all (app 4357).
+      await page.keyboard.press('w');
+      await expect(page.locator(`${TIMELINE} li[data-entry]:not([data-open])`)).toHaveCount(0);
+      await frames(page);
       const r = await page.evaluate((s) => {
         const area = document.querySelector(s)!;
         return {
-          scrollable: area.scrollHeight > area.clientHeight + 1,
           below: area.hasAttribute('data-more-below'),
           mask: getComputedStyle(area).maskImage,
           cues: document.querySelectorAll('[data-scroll-hint]').length,
         };
       }, TIMELINE);
-      test.skip(!r.scrollable, 'the timeline fits at this size with the current content');
       expect(r.below).toBe(true);
       expect(r.mask).toContain('linear-gradient');
       expect(r.cues).toBe(0);
@@ -121,7 +124,7 @@ function expectCueRules(r: Region, where: string): void {
   expect(r.cue.left >= r.area.left - 0.5 && r.cue.right <= r.area.right + 0.5, `${at}: cue inside the area horizontally`).toBe(true);
   if (r.cta) expect(apart(r.cue, r.cta), `${at}: cue clear of the CTA box`).toBe(true);
   expect(r.plate?.image, `${at}: no plate image`).toBe('none');
-  expect(r.plate?.color, `${at}: no plate colour`).toBe('rgba(0, 0, 0, 0)');
+  expect(r.plate?.color, `${at}: no plate color`).toBe('rgba(0, 0, 0, 0)');
 }
 
 test.describe('touch screens: the cue sits under the columns that go on, clear of the CTA box', () => {

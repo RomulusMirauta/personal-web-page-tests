@@ -54,9 +54,11 @@ test.describe('wheel nodes stay below the header band', () => {
 const nodesOf = (page: Page, cat: string) =>
   page.evaluate((c) => [...document.querySelectorAll(`[data-node-id][data-cat-id="${c}"]`)].map((n) => n.getAttribute('data-node-id')!), cat);
 
-test.describe('detail text column fits at 1920×1080', () => {
+test.describe('detail text column at 1920×1080: fits, or scrolls one chip row with its cue', () => {
   for (const wheel of ['hard', 'soft'] as const) {
-    test(`${wheel} wheel: no node's default view scrolls`, async ({ page }) => {
+    // The text column ends on the card (app 4359), so a few hard panels scroll by one chip row (about 39 px);
+    // such a column always shows SCROLL FOR MORE, and one that fits never does.
+    test(`${wheel} wheel: a default view fits or scrolls at most one chip row, with its cue exactly then`, async ({ page }) => {
       test.setTimeout(120_000);
       await openApp(page);
       await dispatch(page, { t: 'wheel/set', wheel });
@@ -71,7 +73,7 @@ test.describe('detail text column fits at 1920×1080', () => {
             const text = areas[areas.length > 1 ? 1 : 0];
             return { title: panel.querySelector('h3')?.textContent ?? '', over: text.scrollHeight - text.clientHeight, hint: panel.querySelector('[data-scroll-hint]') !== null };
           });
-          if (r.over > 1 || r.hint) over.push(`${node} (${r.title}): ${r.over} px`);
+          if (r.over > 40 || (r.over > 1) !== r.hint) over.push(`${node} (${r.title}): ${r.over} px, cue ${r.hint}`);
         }
         await dispatch(page, { t: 'back' });
       }
@@ -161,27 +163,34 @@ test('the Experience timeline fades the edge that hides content; the footer offe
   expect(hints.filter((t) => /scroll/i.test(t))).toHaveLength(1);
 });
 
-test('Contact: the CV and contact card buttons stay inside their column and end on its right edge', async ({ page }) => {
+test('Contact: the CV buttons sit first in Find me online, above the contacts, inside its column', async ({ page }) => {
   await openApp(page);
   await dispatch(page, { t: 'tab/set', screen: 'contact' });
   await settle(page);
   await cssAtRest(page);
   const r = await page.evaluate(() => {
-    // The CV and contact card row (Download CV, the vCard, the printable CV): every link of the row.
-    const buttons = [...document.querySelector('a[download]')!.parentElement!.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
-    const column = document.querySelector('a[download]')!.closest('[data-scroll]')!;
-    const box = column.getBoundingClientRect();
-    const cs = getComputedStyle(column);
+    // The CV row (Download CV, Save vCard, View full CV): every link of the row.
+    const row = document.querySelector('a[download]')!.parentElement!;
+    const buttons = [...row.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
+    // Its column: Find me online, on the right (Open to work takes the left one).
+    const links = [...document.querySelectorAll('section[aria-label="Contact"] h3')]
+      .find((h) => /^find me online$/i.test(h.textContent?.trim() ?? ''))!
+      .closest('section')!;
+    const box = links.getBoundingClientRect();
+    const first = document.querySelector('a[data-contact]')!.getBoundingClientRect();
     return {
+      inside: links.contains(row),
+      above: Math.max(...buttons.map((b) => b.bottom)) <= first.top + 1,
       count: buttons.length,
       right: Math.max(...buttons.map((b) => b.right)),
       left: Math.min(...buttons.map((b) => b.left)),
-      contentRight: box.right - parseFloat(cs.paddingRight),
-      contentLeft: box.left + parseFloat(cs.paddingLeft),
+      contentRight: box.right,
+      contentLeft: box.left,
     };
   });
   expect(r.count).toBeGreaterThan(0);
+  expect(r.inside, 'in Find me online').toBe(true);
+  expect(r.above, 'above the first contact').toBe(true);
   expect(r.right).toBeLessThanOrEqual(r.contentRight + 1);
   expect(r.left).toBeGreaterThanOrEqual(r.contentLeft - 1);
-  expect(Math.abs(r.right - r.contentRight), 'the row ends on the content’s right edge').toBeLessThanOrEqual(1);
 });
