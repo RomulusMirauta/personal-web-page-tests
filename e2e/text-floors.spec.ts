@@ -175,42 +175,16 @@ async function escapes(page: Page, root: string): Promise<string[]> {
 }
 
 /**
- * Known issues in app 4363 (found by this suite, reported for the next release), at high browser zoom:
- *   - Contact: the "Also open to" label (one line, no wrap) is about 2 px wider than its label column, and at the
- *     smallest windows "Worldwide, from anywhere" overflows its box (up to 17 px at 640×360);
- *   - Education: at 768×365 and 640×360 the two half-width certificate cards (QA Automation Tester, Python
- *     Developer) are 2 to 3 px narrower than their text, which passes their edge (the boxes around them report it too).
- * Pinned by element: anything else fails, and so does a fix landing where the issue must show (then drop it here).
+ * Found by this suite in app 4363 and fixed in 4364 (pinned as known issues until then): Contact's "Also open to"
+ * label and "Worldwide, from anywhere", and Education's two half-width certificate cards, left their boxes by 2 to
+ * 17 px at high zoom. Nothing is pinned now: anything that leaves its box fails.
  */
-const ALL = ZOOMED.map(([w, h]) => `${w}×${h}`);
-const KNOWN_ESCAPES: Record<string, { what: RegExp; mustAt: string[] }[]> = {
-  contact: [
-    { what: /^dt "Also open to" is wider inside/, mustAt: ALL },
-    { what: /^strong "Worldwide, from anywhere" is wider inside/, mustAt: ['640×360'] },
-  ],
-  education: [
-    { what: /^li "Certificate\d{4}QA Automa" is wider inside/, mustAt: ['768×365', '640×360'] },
-    { what: /^(li "Certificate\d{4}Python De" is wider inside|"[^"]*" past li "Certificate\d{4}(QA Automa|Python De)")/, mustAt: [] },
-    // The certificate list, its section and the column around the card above.
-    { what: /^(ul "Certificate\d{4}|section "Certificates|div "At a glance)/, mustAt: [] },
-  ],
-};
-
 for (const [w, h] of ZOOMED) {
   test(`nothing leaves its box at high browser zoom (${w}×${h})`, async ({ browser }) => {
     const page = await open(browser, w, h);
     for (const screen of await textScreens(page)) {
       const root = await show(page, screen);
-      const found = await escapes(page, root);
-      const known = KNOWN_ESCAPES[screen] ?? [];
-      for (const k of known.filter((x) => found.some((e) => x.what.test(e)))) {
-        test.info().annotations.push({ type: 'known issue', description: `${screen}: ${k.what.source}` });
-      }
-      expect(found.filter((e) => !known.some((k) => k.what.test(e))), `${screen} at ${w}×${h}`).toEqual([]);
-      // Fixed? Then the pin goes.
-      for (const k of known.filter((x) => x.mustAt.includes(`${w}×${h}`))) {
-        expect(found.some((e) => k.what.test(e)), `${screen}: known issue still there: ${k.what.source}`).toBe(true);
-      }
+      expect(await escapes(page, root), `${screen} at ${w}×${h}`).toEqual([]);
     }
     await page.context().close();
   });

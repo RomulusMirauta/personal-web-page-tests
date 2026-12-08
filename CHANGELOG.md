@@ -3,7 +3,38 @@
 What changed in this suite, newest first ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)). Versions name the
 app release the suite follows.
 
-## [Unreleased] - for app 4363
+## [Unreleased] - for app 4367
+
+### Added
+- `data-states`: the live figures (QA Lab's nightly run, the Projects view counters) in seven states (off, live,
+  failed run, very large numbers, unreachable, an HTML 404 answer, a slow answer past the app's timeout) and on later
+  days: every desktop column still ends on the common line with no main scroll (1536×864, 1920×1080), nothing leaves
+  its box at 640×360; a deployment with no saved run keeps QA Lab on the line before and after the live run arrives.
+  `DATA_FULL=1` runs every state × day × size.
+- `external-links` (`@weekly`, new workflow `weekly-links.yml`, Mondays): every external link of the app and of
+  /cv/ answers 2xx or 3xx; LinkedIn's 999 and Discord's bot block count as skipped, not failed.
+- `prod-live` (`@prod-live`, nightly against production only): the common line on QA Lab, Projects, Education and
+  Experience at four desktop sizes, and Education at 200 % zoom, with the real live data read (only analytics blocked).
+- `lab-projects-figures`: a run older than 3 days shows a gray OUTDATED pill and "(N days ago)", announced as
+  outdated; large view counts show compact (12.3K, 456.8K, 1.2M; 12K, 457K on a phone), screen readers hear the full
+  numbers.
+- `playwright.config.ts`: opt-in tiers. `@weekly` runs only with `WEEKLY=1`; `@prod-live` runs by default against
+  production only (`PROD_LIVE=1` / `0` forces it on / off).
+
+### Changed
+- QA Lab: the fresh-run test pins its clock to the day after the run (the app marks a run older than 3 days as
+  outdated since 4365, OUTDATED since 4366).
+- Projects: the counter-unreachable fallback is a clock icon with its short date on screen, "as of <date>" for screen
+  readers (app 4365); the screen-reader line ends in a period.
+- Skill panel: Seeing it through shows three chip groups (app 4364: soft skills link every job that shows them).
+- Focus return: a chip revealed by "+N" on Experience may open a soft skill (Experience links soft skills since 4364).
+
+### Removed
+- The known-issue pins of app 4363, fixed in app 4364: the high-zoom escapes on Contact ("Also open to", "Worldwide,
+  from anywhere") and Education (two certificate cards) in `text-floors`, and the " · " ending a line in Education's
+  certificates at 1280×720 in `line-breaks`. Both specs now fail on any such escape or break.
+
+## [4363] - 2026-12-04
 
 ### Added
 - `common-line`: on every desktop two-column screen (Profile, Experience with jobs closed and with Expand all, Education,

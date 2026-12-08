@@ -145,6 +145,12 @@ test('the Experience timeline fades the edge that hides content; the footer offe
   await openApp(page);
   await dispatch(page, { t: 'tab/set', screen: 'experience' });
   await settle(page);
+  // Measure after the screen's build-in: its entries slide up while they appear, and that moving content is not the
+  // timeline's real height (the app itself measures the settled layout since 4367).
+  await page.waitForFunction(() => {
+    const area = document.querySelector('main [data-scroll][data-scroll-primary]') ?? document.querySelector('[data-scroll][aria-label="Work and education"]');
+    return !!area && area.getAnimations({ subtree: true }).every((a) => a.playState !== 'running');
+  });
   const r = await page.evaluate(() => {
     const area = document.querySelector('main [data-scroll][data-scroll-primary]') ?? document.querySelector('[data-scroll][aria-label="Work and education"]')!;
     return {

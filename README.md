@@ -27,11 +27,11 @@ against the production URL on its own, without any application code. It runs eve
 
 | | |
 |---|---|
-| Tests | **592** Playwright tests in 62 spec files (519 desktop, 73 phone) + 44 unit tests |
-| Run time | ~4 min for the full suite locally on 12 workers; ~4–5 min on CI (4 shards) |
+| Tests | **629** Playwright tests in 64 spec files against production (554 desktop, 75 phone; 5 of them `@prod-live`), 624 against any other URL, + 1 weekly link check + 44 unit tests |
+| Run time | ~4 min for the full suite locally on 12 workers (7.4 min on 4 workers for app 4367); ~4–5 min on CI (4 shards) |
 | Browsers | Chromium desktop 1920×1080 · Chromium phone 411×776 @ DPR 2.625, touch |
 | Tiers | `@smoke` 12 · `@critical` 80 · `@a11y` 124 · `@mobile` 46 |
-| Status | updated for app version 4363 and green against a local 4363 build (three small layout issues of that version pinned as known issues, see below); **pending: runs against production once 4363 ships**; until then this branch expects 4363 content that production does not have yet |
+| Status | updated for app version 4367 and green against a local 4367 build (624 of 624; the three layout issues pinned for 4363 are fixed and their pins removed); the 5 `@prod-live` tests run against production only and the weekly link check passed (39 links) |
 
 ## The full suite (private repo), in numbers
 
@@ -71,9 +71,8 @@ The nine gates of the verification harness, one line each:
   owner's job texts), the suite pins it on purpose.
 - **Known issues stay visible.** A bug the suite finds that the app has not fixed yet is pinned word for word
   and annotated as a known issue: anything else still fails, and so does the fix landing, so the pin is removed
-  with it. Pinned now (app 4363): two Contact labels a few px wider than their box at 200 % zoom, two
-  Education certificate cards 2 to 3 px narrower than their text at 200 % zoom, and a " · " that ends a line in
-  Education's certificates at 1280×720.
+  with it. Pinned now: the player card's name below 12 px on phones and some Profile text below 12 px on a 1366×768
+  laptop. The three small layout issues this suite found in app 4363 were fixed in 4364 and their pins removed.
 - **No analytics pollution.** Every browser context blocks the analytics hosts (`e2e/support/test.ts`), so
   test runs never count as visits.
 
@@ -86,9 +85,10 @@ More detail: [docs/test-strategy.md](docs/test-strategy.md) (one page), [docs/ca
 |---|---|
 | Smoke and core journeys | `smoke`, `intro` (order and pace), `keyboard`, `history`, `history-origin`, `back-stays`, `chips` |
 | Accessibility | `a11y`, `a11y-matrix` (themes × key modes × laptop sizes), `wheel-a11y`, `focus-order`, `focus-return`, `naming`, `screen-names`, `reduced-motion`, `light-theme` (text and non-text contrast), `text-floors`, `hover-underline` |
-| Screens and widgets | `profile` (About, Open to work, the phone wheel that ignores taps), `contact-open-to-work` (19 roles, Also open to, work chips, Show / Hide regions, Email and LinkedIn on top, the static Download CV), `contact-education`, `contact-links`, `education-dates`, `experience`, `in-numbers`, `timeline-content`, `projects`, `qa-lab`, `lab-projects-figures` (the last nightly run, view counts), `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `lock-screen`, `screen-saver`, `prefs`, `theme-live` |
+| Screens and widgets | `profile` (About, Open to work, the phone wheel that ignores taps), `contact-open-to-work` (19 roles, Also open to, work chips, Show / Hide regions, Email and LinkedIn on top, the static Download CV), `contact-education`, `contact-links`, `education-dates`, `experience`, `in-numbers`, `timeline-content`, `projects`, `qa-lab`, `lab-projects-figures` (the last nightly run, OUTDATED after 3 days, view counts, compact large counts), `data-states` (the live figures in seven states and on later days), `detail`, `spec-card`, `player-card`, `also-used`, `menu`, `controls`, `toasts`, `hidden-ui`, `lock-screen`, `screen-saver`, `prefs`, `theme-live` |
 | Pointer and touch | `pointer-intent`, `hub-aim`, `hints`, `scroll-input`, `scroll-areas`, `mobile`, `mobile-polish` |
 | Layout fit | `common-line` (columns end level above the footer, the skill panels' chip block), `fit`, `screens-fit`, `line-breaks`, `header`, `header-dots`, `design-rules` |
+| Live production (opt-in tiers) | `prod-live` (`@prod-live`: the common line with the real live data, nightly), `external-links` (`@weekly`: every external link answers) |
 | CV, SEO, security, privacy | `cv`, `cv-nojs`, `cv-print`, `structured-data`, `csp`, `not-found`, `privacy` |
 
 ## Run it
@@ -104,7 +104,10 @@ npm run test:a11y              # accessibility checks
 npm run test:unit              # unit tests of the suite's own helpers (no browser)
 npx playwright test --project=phone-chromium
 BASE_URL=https://<preview>.vercel.app npm test   # any other deployment
-BASE_URL=http://127.0.0.1:4363 npm test          # a local build before it ships (no host headers: CSP meta only)
+BASE_URL=http://127.0.0.1:4367 npm test          # a local build before it ships (no host headers: CSP meta only)
+WEEKLY=1 npx playwright test --project=desktop-chromium --grep @weekly   # the weekly external-link check
+PROD_LIVE=1 BASE_URL=<url> npm test              # include the real-live-data checks against another URL
+DATA_FULL=1 npx playwright test e2e/data-states.spec.ts                   # every live-data state × day × size
 npm run report                 # open the last HTML report
 ```
 
@@ -121,7 +124,8 @@ e2e/support/privacy.ts    phone-number pattern + the business-number allowance (
 e2e/support/png.ts        tiny PNG decoder for pixel checks on screenshots
 e2e/*.spec.ts             the specs
 unit/                     unit tests of the helpers (the privacy pattern's corpus, the allowance with a dummy number)
-.github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded), HTML report artifact + GitHub Pages
+.github/workflows/e2e.yml smoke on push/PR, full suite daily (sharded, @prod-live included), HTML report artifact + GitHub Pages
+.github/workflows/weekly-links.yml  the @weekly external-link check, Mondays
 scripts/pages-report.ts   prepares the public report: no traces, noindex, last-run.json
 ```
 

@@ -58,14 +58,9 @@ async function scan(page: Page, name: string): Promise<Break[]> {
 }
 
 /**
- * Known issue in app 4363 (found by this suite, reported for the next release): at 1280×720 the Education
- * certificates line of the technical college wraps after a " · " ("… Technician ·" ends the line). It is
- * pinned word for word: any other break fails, and so does the fix landing (then drop KNOWN_BREAKS).
+ * Found by this suite in app 4363 and fixed in 4364 (pinned as a known issue until then): at 1280×720 the Education
+ * certificates line of the technical college wrapped after a " · ". Nothing is pinned now.
  */
-const KNOWN_BREAKS: Record<string, { where: RegExp; kind: Break['kind'] }[]> = {
-  '1280×720': [{ where: /^Education: p "Certificates: Automotive Elect/, kind: 'separator' }],
-};
-
 for (const [w, h] of [
   [1920, 1080],
   [1366, 768],
@@ -86,12 +81,7 @@ for (const [w, h] of [
         });
         found.push(...(await scan(page, await sectionTitleText(page))));
       }
-      const known = KNOWN_BREAKS[`${w}×${h}`] ?? [];
-      const isKnown = (b: Break) => known.some((k) => k.kind === b.kind && k.where.test(b.where));
-      for (const k of known) test.info().annotations.push({ type: 'known issue', description: `${k.kind} in ${k.where.source}` });
-      expect(found.filter((b) => !isKnown(b))).toEqual([]);
-      // Fixed? Then this list goes.
-      for (const k of known) expect(found.some((b) => b.kind === k.kind && k.where.test(b.where)), `known issue still there: ${k.where.source}`).toBe(true);
+      expect(found).toEqual([]);
     });
   });
 }

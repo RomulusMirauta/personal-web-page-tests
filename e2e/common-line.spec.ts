@@ -142,7 +142,8 @@ test.describe('Scroll for more: shown while a column hides content below', () =>
  */
 const PANELS = [
   { name: 'Soft · Logs over guesses (one group)', hash: '#/soft/problem-solving/logs-over-guesses', groups: 1 },
-  { name: 'Soft · Seeing it through', hash: '#/soft/problem-solving/robot-from-scratch', groups: 2 },
+  // App 4364: the soft skills link every job that shows them (Seeing it through gained its jobs: 2 -> 3 groups).
+  { name: 'Soft · Seeing it through', hash: '#/soft/problem-solving/robot-from-scratch', groups: 3 },
   { name: 'Soft · Resourcefulness', hash: '#/soft/problem-solving/resourcefulness', groups: 3 },
   { name: 'Hard · CI smoke suites', hash: '#/skills/test-automation/ci-smoke-suites', groups: 2 },
   { name: 'Hard · Cypress', hash: '#/skills/test-automation/cypress', groups: 3 },
