@@ -44,7 +44,9 @@ async function opened(page: Page): Promise<{ cat: string; node: string | null } 
 
 test.describe('hub aim', () => {
   test('a click never opens a node outside the highlighted category, wherever the reach comes from', async ({ page }) => {
-    test.setTimeout(180_000);
+    // A real-mouse reach onto every hard node (about 100): 180 s locally; the CI runner is about 3x slower and ran
+    // past 180 s in 3 of 4 full runs (Dec 2026), so CI gets 450 s.
+    test.setTimeout(process.env.CI ? 450_000 : 180_000);
     await openApp(page);
     await settle(page);
     const nodes = await page.evaluate(() => window.__site!.getState().nav.hard.flatMap((c) => c.nodes.map((n) => ({ cat: c.id, node: n.id }))));
