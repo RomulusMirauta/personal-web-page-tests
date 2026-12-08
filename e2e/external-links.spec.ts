@@ -4,12 +4,14 @@ import { expect, test } from './support/test';
 
 /**
  * @weekly — every external link the app and /cv/ show still answers (2xx or 3xx). Sites that refuse automated
- * clients are skipped, not failed: LinkedIn (HTTP 999) and Discord (bot block). The daily run leaves this spec out
- * (playwright.config.ts lets @weekly in only with WEEKLY=1); .github/workflows/weekly-links.yml runs it.
+ * clients are skipped, not failed: LinkedIn (HTTP 999), Discord and Linktree (bot blocks; Linktree answers 406 to
+ * CI runners and 200 to people). The daily run leaves this spec out (playwright.config.ts lets @weekly in only with
+ * WEEKLY=1); .github/workflows/weekly-links.yml runs it.
  */
 const SKIP = [
   { host: /(^|\.)linkedin\.com$/, status: [999, 403, 429] },
   { host: /(^|\.)discord\.(gg|com)$/, status: [403, 429] },
+  { host: /(^|\.)linktr\.ee$/, status: [403, 406, 429] },
 ];
 
 async function externalLinks(page: Page): Promise<string[]> {
@@ -19,7 +21,7 @@ async function externalLinks(page: Page): Promise<string[]> {
   });
 }
 
-test('every external link answers 2xx/3xx (LinkedIn 999 and Discord bot blocks skipped)', { tag: '@weekly' }, async ({ page, request }) => {
+test('every external link answers 2xx/3xx (LinkedIn 999, Discord and Linktree bot blocks skipped)', { tag: '@weekly' }, async ({ page, request }) => {
   test.setTimeout(300_000);
   await openApp(page);
   const links = new Set(await externalLinks(page));
