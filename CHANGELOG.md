@@ -34,6 +34,12 @@ app release the suite follows.
   from anywhere") and Education (two certificate cards) in `text-floors`, and the " · " ending a line in Education's
   certificates at 1280×720 in `line-breaks`. Both specs now fail on any such escape or break.
 
+### Fixed
+- Nightly report on GitHub Pages (2026-12-08): the deploy sometimes ran before GitHub listed the fresh report artifact
+  ("Fetching artifact metadata failed", nightly runs of Dec 7 and 8, with every test green). `e2e.yml` now waits 20 s
+  before the deploy and retries it once after 45 s with the same artifact (a job re-run cannot help: it uploads a
+  second `github-pages` artifact).
+
 ## [4363] - 2026-12-04
 
 ### Added
