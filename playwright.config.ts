@@ -11,7 +11,18 @@ import { defineConfig, devices } from '@playwright/test';
  * test run never counts as a visit.
  */
 const onCI = !!process.env.CI;
-export const BASE_URL = (process.env.BASE_URL ?? 'https://romulus-mirauta.vercel.app').replace(/\/+$/, '');
+export const PROD_URL = 'https://romulus-mirauta.vercel.app';
+export const BASE_URL = (process.env.BASE_URL ?? PROD_URL).replace(/\/+$/, '');
+
+/**
+ * Opt-in tiers, left out of a plain run:
+ *   @weekly     the external-link check (WEEKLY=1; .github/workflows/weekly-links.yml)
+ *   @prod-live  the real live data (the nightly run summary, the view counters): on by default against production
+ *               only (so the nightly run includes it); PROD_LIVE=1 / PROD_LIVE=0 forces it on / off.
+ */
+const WEEKLY = process.env.WEEKLY === '1';
+const PROD_LIVE = process.env.PROD_LIVE ? process.env.PROD_LIVE === '1' : BASE_URL === PROD_URL;
+const optOut = [WEEKLY ? null : '@weekly', PROD_LIVE ? null : '@prod-live'].filter((t): t is string => t !== null);
 
 export default defineConfig({
   testDir: 'e2e',
@@ -40,8 +51,8 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-chromium',
-      // Phone-only tests (@mobile) run in the phone project only.
-      grepInvert: /@mobile/,
+      // Phone-only tests (@mobile) run in the phone project only; the opt-in tiers only when asked for.
+      grepInvert: new RegExp(['@mobile', ...optOut].join('|')),
       use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
     },
     {

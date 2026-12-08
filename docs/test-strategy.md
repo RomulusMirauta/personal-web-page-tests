@@ -34,10 +34,12 @@ application code. Out of scope here: unit/component tests (they import the sourc
 | Tier | When | What |
 |---|---|---|
 | Commit | every push and pull request | typecheck, unit tests of the suite's helpers, `@smoke` + `@critical` |
-| Nightly | daily 05:17 UTC (and on demand) | the full suite against production, 4 shards, one merged HTML report, **published on GitHub Pages** with a `last-run.json` summary |
+| Nightly | daily 05:17 UTC (and on demand) | the full suite against production, `@prod-live` included (the real live data), 4 shards, one merged HTML report, **published on GitHub Pages** with a `last-run.json` summary |
+| Weekly | Mondays 06:41 UTC (and on demand) | `@weekly`: every external link of the app and of /cv/ still answers |
 | Release (private repo) | before a production deploy | full unit + E2E suites and the 9 gates |
 
-Tags: `@smoke`, `@critical`, `@a11y`, `@mobile`, `@all-devices`. Two projects: desktop Chromium 1920×1080 and a phone
+Tags: `@smoke`, `@critical`, `@a11y`, `@mobile`, `@all-devices`; opt-in `@prod-live` (production only, or `PROD_LIVE=1`)
+and `@weekly` (`WEEKLY=1`). Two projects: desktop Chromium 1920×1080 and a phone
 viewport of 411×776 (what a real phone browser leaves for the page, not the full screen). The workflow token is
 read-only; only the publishing job may write to Pages.
 
@@ -52,6 +54,9 @@ read-only; only the publishing job may write to Pages.
   reports the retry as **flaky**. A flaky test is fixed or removed, never left in place.
 - A real bug the suite finds before the app fixes it is pinned word for word as a **known issue** (annotated in the
   report): anything else still fails, and so does the fix landing, so the pin leaves with the fix.
+- Live data is tested in states, not on today's numbers: the nightly run summary and the view counters are routed
+  through seven states (fresh, failed, very large, unreachable, an HTML 404, slow, none) and later days; only
+  `@prod-live` reads them for real, against production.
 - Traces, screenshots and videos are kept for failures. The public nightly report keeps screenshots and videos and drops
   traces.
 

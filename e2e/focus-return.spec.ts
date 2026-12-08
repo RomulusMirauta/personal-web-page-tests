@@ -157,7 +157,8 @@ test.describe('a chip that "+N" revealed: focus comes back to its own entry', { 
           place: [...el.closest('ul')!.querySelectorAll('a')].indexOf(el as HTMLAnchorElement),
         };
       });
-      expect(opened.href).toMatch(/^#\/skills\//);
+      // App 4364: Experience entries also link soft skills, so the revealed chip may open either wheel.
+      expect(opened.href).toMatch(/^#\/(skills|soft)\//);
       expect(opened.place, 'a chip the collapsed entry does not show').toBeGreaterThanOrEqual(shown);
       await page.keyboard.press('Enter');
       await expectMode(page, 'detail');

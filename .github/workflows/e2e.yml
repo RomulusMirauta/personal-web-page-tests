@@ -1,6 +1,7 @@
 # E2E against the live app, in tiers:
 #   push / pull request  -> unit tests + the fast tier (@smoke and @critical), one job
-#   daily schedule       -> the full suite, sharded over 4 runners, one merged HTML report
+#   daily schedule       -> the full suite, sharded over 4 runners, one merged HTML report; against production it
+#                           includes @prod-live (the real live data); @weekly runs in weekly-links.yml
 #   manual run           -> pick the tier and the URL (e.g. a preview deployment)
 # Every run uploads its HTML report (traces, screenshots and videos of failures inside).
 # The nightly report is also published on GitHub Pages, without traces (job "pages").

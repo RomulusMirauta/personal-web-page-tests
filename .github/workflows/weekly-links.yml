@@ -1,0 +1,36 @@
+# Weekly: every external link of the app (and of /cv/) still answers (e2e/external-links.spec.ts, @weekly).
+# The daily run leaves @weekly out (playwright.config.ts: only WEEKLY=1 lets it in).
+name: weekly-links
+
+on:
+  schedule:
+    - cron: '41 6 * * 1' # Mondays, 06:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BASE_URL: https://romulus-mirauta.vercel.app
+  WEEKLY: '1'
+
+jobs:
+  links:
+    name: external links
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=desktop-chromium --grep @weekly
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-links
+          path: playwright-report/
+          retention-days: 14
