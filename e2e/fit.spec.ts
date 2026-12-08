@@ -142,6 +142,10 @@ test.describe('player card text is never cut', () => {
 });
 
 test('the Experience timeline fades the edge that hides content; the footer offers Scroll', async ({ page }) => {
+  // A small landscape window (853×430, one column), where the timeline scrolls. At desktop sizes the stage scales with
+  // the window and the timeline fits (since app 4367), and a column ending on the common bottom line shows its own
+  // "Scroll for more" cue by design, so this check lives here.
+  await page.setViewportSize({ width: 853, height: 430 });
   await openApp(page);
   await dispatch(page, { t: 'tab/set', screen: 'experience' });
   await settle(page);
