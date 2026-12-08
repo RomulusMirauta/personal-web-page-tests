@@ -41,6 +41,9 @@ app release the suite follows.
   second `github-pages` artifact).
 - `hub-aim` "a click never opens a node outside the highlighted category": 450 s on CI (180 s locally). It reaches
   every hard node with the real mouse and ran past 180 s on the CI runner in 3 of 4 full runs, passing on retry.
+- `fit` "the Experience timeline fades the edge that hides content; the footer offers Scroll" runs at 853×430 (one
+  column, the timeline scrolls) instead of skipping: at 1920×1080 the timeline fits since app 4367 (the 1 skipped test
+  of every full run).
 
 ## [4363] - 2026-12-04
 
