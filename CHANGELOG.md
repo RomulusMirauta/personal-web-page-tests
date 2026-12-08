@@ -39,6 +39,8 @@ app release the suite follows.
   ("Fetching artifact metadata failed", nightly runs of Dec 7 and 8, with every test green). `e2e.yml` now waits 20 s
   before the deploy and retries it once after 45 s with the same artifact (a job re-run cannot help: it uploads a
   second `github-pages` artifact).
+- `hub-aim` "a click never opens a node outside the highlighted category": 450 s on CI (180 s locally). It reaches
+  every hard node with the real mouse and ran past 180 s on the CI runner in 3 of 4 full runs, passing on retry.
 
 ## [4363] - 2026-12-04
 
