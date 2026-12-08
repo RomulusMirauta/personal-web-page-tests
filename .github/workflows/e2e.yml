@@ -142,7 +142,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -165,5 +165,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: _site/
+      # deploy-pages lists the run's artifacts right after the upload and sometimes misses the fresh one ("Fetching
+      # artifact metadata failed"); a job re-run cannot help (it uploads a second github-pages artifact). So give the
+      # listing a moment, and retry the deploy once with the same artifact.
+      - name: Let the artifact listing catch up
+        run: sleep 20
       - id: deploy
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+      - name: Wait before the retry
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5.0.1
