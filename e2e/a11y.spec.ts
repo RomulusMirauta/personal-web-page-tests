@@ -17,11 +17,14 @@ test.describe('axe: no serious or critical findings', { tag: '@a11y' }, () => {
   });
 
   // The views are read from the live app (its header and categories), so they are not known when the
-  // tests are collected: one test, a step per view (a failure names its view).
+  // tests are collected: one test, a step per view (a failure names its view). Each step reloads the
+  // app and runs a full scan (about 1.4 s locally, 3x that on a CI runner), so the budget grows with the
+  // views: the default 45 s ran out on CI with 8 views.
   test('every other view', async ({ page }) => {
     await openApp(page);
     const views = (await axeViews(page)).slice(1);
     expect(views.length).toBeGreaterThan(0);
+    test.setTimeout(15_000 + views.length * 15_000);
     for (const view of views) {
       await test.step(view.name, async () => {
         await openApp(page);
