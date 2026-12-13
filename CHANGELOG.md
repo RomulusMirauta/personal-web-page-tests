@@ -44,6 +44,9 @@ app release the suite follows.
 - `fit` "the Experience timeline fades the edge that hides content; the footer offers Scroll" runs at 853×430 (one
   column, the timeline scrolls) instead of skipping: at 1920×1080 the timeline fits since app 4367 (the 1 skipped test
   of every full run).
+- `a11y` "every other view": 15 s plus 15 s per view (135 s for the 8 views) instead of the default 45 s. Each view
+  reloads the app and runs a full axe scan; it takes 11 s locally, about 3x that on the CI runner, and timed out
+  twice in the nightly run of 2026-12-13 against an unchanged production.
 
 ## [4363] - 2026-12-04
 
